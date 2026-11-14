@@ -341,12 +341,14 @@ comparisons record RAG-on/off means, paired differences, standard deviation,
 comparable/missing pair counts, direction, and improved, regressed, or
 inconclusive outcome.
 
-## M14 and Planned M15–M17 Contracts
+## M14–M15 and Planned M16–M17 Contracts
 
 M14 plan/approval/trial contracts remain at schema 1.0. Effectiveness report
 schema/evaluator 1.1 adds preserved application/client error components while
-retaining schema-1.0 report readability. M15–M17 contracts remain planned and
-will be introduced without changing historical artifacts.
+retaining schema-1.0 report readability. M15 catalog/lineage contracts are
+schema 1.0 and read authoritative artifacts without changing them. M16–M17
+contracts remain planned and will be introduced without changing historical
+artifacts.
 
 ### LLMQualityDataset and EvaluationReport
 
@@ -471,19 +473,29 @@ Kubernetes mutation.
 
 ### ArtifactCatalog and LineageGraph
 
-- Catalog schema/build version, safe catalog ID, UTC build time, configured-root
-  identities, source scan digest, and deterministic entry ordering
-- Entries contain artifact type/schema, stable ID, UTC times, status, workload
-  and experiment identities when applicable, content/source digests, and a safe
-  root-relative locator
-- Structured issues retain unsupported, invalid, corrupt, duplicate, orphaned,
-  drifted, or unsafe artifacts instead of silently omitting them
-- Lineage nodes reference catalog entries; directed edges contain an explicit
-  relationship type, parent ID, expected parent digest, and validation status
-- Graph validation rejects cycles and reports broken or incompatible links;
-  filenames and timestamps alone never establish a relationship
-- List/query contracts use bounded page size, opaque or stable continuation,
-  deterministic filters/sort, total-count semantics, and bounded summaries
+- `ArtifactCatalog` schema/build version 1.0 contains a safe catalog ID, UTC
+  build time, configured root IDs, source scan digest, deterministically ordered
+  entries, and structured issues. It stores no authoritative payload and is
+  rebuilt in memory or as an optional replaceable JSON index.
+- `ArtifactEntry` exposes a stable catalog key, explicit artifact type and ID,
+  schema, UTC creation time when available, lifecycle/validation status,
+  content-file digest, canonical payload digest, source digest when the owning
+  contract provides one, workload/experiment/observation/analysis/plan
+  identities, and a validated root-relative locator. Invalid or unsupported
+  JSON remains an entry with its original content digest and validation status.
+- `ArtifactParentReference` is extracted only from owning contract fields. It
+  contains the relationship, parent type and optional ID, expected SHA-256,
+  and whether that digest identifies file bytes, canonical payload, or raw
+  source evidence. Filenames and timestamps never create parent references.
+- `LineageGraph` contains catalog entry keys and deterministic child-to-parent
+  edges. Each edge records the expected and resolved digest plus `valid`,
+  `missing`, `digest_mismatch`, or `ambiguous`; graph issues additionally retain
+  duplicate identities and cycles. A broken graph remains inspectable and is
+  never reported as valid.
+- `ArtifactPage` uses a nonnegative decimal continuation offset, page sizes from
+  1 through 100, stable artifact-key ordering, exact total counts, and optional
+  artifact-type/status filters. Exact lookup, bounded payload inspection, and
+  bounded ancestor/descendant traversal operate only inside configured roots.
 
 ### BackendOperation and AcceptanceReport
 

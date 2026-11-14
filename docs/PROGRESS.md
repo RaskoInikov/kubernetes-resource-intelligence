@@ -1,11 +1,40 @@
 # Project Progress
 
 ## Current milestone
-M14 — Evidence-based recommendation effectiveness (offline implementation
-complete; immutable V6 policy-1.0 report inconclusive, policy 1.1 corrected,
-and valid acceptance pending)
+M15 — Experiment history, artifact discovery, and data lineage (offline
+implementation complete; retained historical gaps remain explicit and M14
+effectiveness acceptance remains pending)
 
 ## Completed
+- M15 adds schema-1.0 read-only catalog, entry, parent-reference, page, lineage
+  edge, and graph contracts plus an in-memory filesystem implementation. It
+  recognizes experiments, observations, analyses, operational RAG evidence,
+  retrieval datasets/evaluations, LLM inputs, inference/validation artifacts,
+  M13 datasets/evaluations, and M14 plans, trial manifests, and effectiveness
+  reports. File-byte, canonical-payload, and raw-source digests remain distinct;
+  links are extracted only from owning identity/digest fields.
+- Catalog discovery is deterministically ordered and bounded by configured
+  roots, JSON file count, file size, page size, inspection size, and graph
+  traversal depth/node count. Exact lookup, stable filtered pagination, bounded
+  inspection with post-scan drift detection, and ancestor/descendant traversal
+  are read-only. Symlink escapes are reported without reading their targets.
+  Invalid, unsupported, duplicate, orphaned, digest-drifted, and cyclic history
+  remains visible through structured entries, edges, and issues; no filename or
+  timestamp inference repairs it and no database/index is authoritative.
+- The retained `evaluation`/`results` scan found 201 JSON files: 120 validate as
+  supported artifacts across all required M15 families, while 72 unsupported
+  auxiliary JSON files and nine invalid historical artifacts remain explicit.
+  The graph contains 126 explicit edges: 112 validate and 14 correctly report
+  missing retained parents, with the duplicate V4 manifest identity also
+  visible. The V6 manifest resolves its plan and all eight experiment/
+  observation references; both policy-1.0 and policy-1.1 reports resolve the
+  exact V6 plan. The M9 analysis/RAG/LLM-input closure and all 17 M13 dataset,
+  inference, and input references validate. Mixed experiment schemas 1.0, 1.1,
+  and 1.2 are supported. Rebuild, corruption, unsafe-path, digest-mismatch,
+  pagination, inspection drift, duplicate, missing-link, and cycle tests are
+  offline fixtures. All 411 tests, repository Ruff and formatting, strict mypy
+  for 56 source files, and `git diff --check` passed. No Kubernetes access,
+  database, artifact rewrite, application traffic, or experiment occurred.
 - M14 adds schema-1.0 digest envelopes for a preflight plan and outcome report,
   a separate approval record, digest-bound repeated trial manifests, explicit
   performance/efficiency objectives and regression guardrails, per-trial
@@ -1148,16 +1177,17 @@ and valid acceptance pending)
   No Kubernetes access, application traffic, mutation, or experiment occurred.
 
 ## Next
-The separate policy-1.1 report is the corrected evaluation of retained V6
-evidence; never overwrite it, the V6 policy-1.0 report, or source artifacts. It
-is `ineffective`, so it is not M14 acceptance. M15 must not begin until valid
-M14 acceptance evidence exists; M14–M17 must complete before M18 begins.
+Proceed to M16 complete FastAPI orchestration over the immutable owning stores
+and read-only M15 catalog/lineage component. The separate policy-1.1 V6 report
+remains `ineffective`, so M15 completion does not imply M14 effectiveness
+acceptance. Never overwrite either V6 report or its source artifacts. M14–M17
+must complete before M18 begins.
 
 ## Known limitations
 - The cluster Metrics API was unavailable during M1 verification; load evidence
   used application process CPU and network receive counters instead.
 - The verified workload image remains cached on the disposable kind node.
-- M15–M18 are planned but not implemented. M10 and M11 are loopback-only
+- M16–M18 are planned but not implemented. M10 and M11 are loopback-only
   development tools and do not provide production authentication,
   authorization, TLS, or deployment packaging.
 - M14 real-cluster acceptance remains incomplete. V6 validly executed all four

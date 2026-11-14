@@ -2578,3 +2578,240 @@ class RecommendationEffectivenessReportEnvelope(ContractModel):
         if hashlib.sha256(encoded).hexdigest() != self.report_sha256:
             raise ValueError("effectiveness report digest does not match")
         return self
+
+
+class ArtifactType(StrEnum):
+    """Owning contract represented by one M15 catalog entry."""
+
+    UNKNOWN = "unknown"
+    EXPERIMENT = "experiment"
+    OBSERVATION = "observation"
+    ANALYSIS = "analysis"
+    OPERATIONAL_EVIDENCE = "operational_evidence"
+    RETRIEVAL_DATASET = "retrieval_dataset"
+    RETRIEVAL_EVALUATION = "retrieval_evaluation"
+    LLM_INPUT = "llm_input"
+    INFERENCE = "inference"
+    LLM_QUALITY_DATASET = "llm_quality_dataset"
+    LLM_QUALITY_EVALUATION = "llm_quality_evaluation"
+    EFFECTIVENESS_PLAN = "effectiveness_plan"
+    EFFECTIVENESS_TRIAL_MANIFEST = "effectiveness_trial_manifest"
+    EFFECTIVENESS_REPORT = "effectiveness_report"
+
+
+class ArtifactValidationStatus(StrEnum):
+    """Whether an artifact was recognized and validated by its owner contract."""
+
+    VALID = "valid"
+    INVALID = "invalid"
+    UNSUPPORTED = "unsupported"
+
+
+class ArtifactDigestKind(StrEnum):
+    """Digest representation named by an explicit lineage reference."""
+
+    CONTENT = "content"
+    PAYLOAD = "payload"
+    SOURCE = "source"
+
+
+class LineageRelationship(StrEnum):
+    """Explicit child-to-parent provenance relationship."""
+
+    OBSERVES = "observes"
+    ANALYZES = "analyzes"
+    RETRIEVES_FOR = "retrieves_for"
+    BUILT_FROM_ANALYSIS = "built_from_analysis"
+    BUILT_FROM_EVIDENCE = "built_from_evidence"
+    BUILT_FROM_OBSERVATION = "built_from_observation"
+    INFERRED_FROM = "inferred_from"
+    EVALUATES_DATASET = "evaluates_dataset"
+    EVALUATES_INFERENCE = "evaluates_inference"
+    EVALUATES_INPUT = "evaluates_input"
+    PLANNED_FROM_ANALYSIS = "planned_from_analysis"
+    PLANNED_FROM_OBSERVATION = "planned_from_observation"
+    TRIALS_FOR_PLAN = "trials_for_plan"
+    TRIAL_EXPERIMENT = "trial_experiment"
+    TRIAL_OBSERVATION = "trial_observation"
+    REPORTS_PLAN = "reports_plan"
+
+
+class LineageValidationStatus(StrEnum):
+    """Resolution result for one explicit parent reference."""
+
+    VALID = "valid"
+    MISSING = "missing"
+    DIGEST_MISMATCH = "digest_mismatch"
+    AMBIGUOUS = "ambiguous"
+
+
+class ArtifactParentReference(ContractModel):
+    """One persisted identity/digest reference extracted from an artifact."""
+
+    relationship: LineageRelationship
+    parent_type: ArtifactType
+    parent_id: str | None = None
+    expected_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    digest_kind: ArtifactDigestKind
+
+
+class ArtifactEntry(ContractModel):
+    """Bounded discovery metadata for one authoritative artifact file."""
+
+    artifact_key: str = Field(min_length=3)
+    root_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,31}$")
+    relative_path: str = Field(min_length=1)
+    artifact_type: ArtifactType
+    artifact_id: str = Field(min_length=1)
+    schema_version: str | None = None
+    created_at: datetime | None = None
+    status: str | None = None
+    validation_status: ArtifactValidationStatus
+    content_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    payload_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    size_bytes: int = Field(ge=0)
+    workload_identity: WorkloadIdentity | None = None
+    cluster: str | None = None
+    namespace: str | None = None
+    workload: str | None = None
+    experiment_id: str | None = None
+    observation_id: str | None = None
+    analysis_id: str | None = None
+    plan_id: str | None = None
+    package_id: str | None = None
+    run_id: str | None = None
+    parents: tuple[ArtifactParentReference, ...] = ()
+    validation_error: str | None = None
+
+    @field_validator("created_at")
+    @classmethod
+    def artifact_timestamp_is_utc(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("artifact timestamp must include a timezone")
+        return value.astimezone(UTC)
+
+    @model_validator(mode="after")
+    def locator_and_validation_are_consistent(self) -> "ArtifactEntry":
+        relative = PurePosixPath(self.relative_path)
+        if (
+            relative.is_absolute()
+            or ".." in relative.parts
+            or self.relative_path in {"", "."}
+            or "\\" in self.relative_path
+        ):
+            raise ValueError("artifact relative path must be contained and POSIX-safe")
+        if self.artifact_key != f"{self.root_id}:{self.relative_path}":
+            raise ValueError("artifact key must bind root ID and relative path")
+        has_error = self.validation_error is not None
+        if (self.validation_status is ArtifactValidationStatus.VALID) == has_error:
+            raise ValueError("artifact validation status and error disagree")
+        if self.validation_status is ArtifactValidationStatus.VALID and (
+            self.artifact_type is ArtifactType.UNKNOWN or self.payload_sha256 is None
+        ):
+            raise ValueError("valid artifacts require a known type and payload digest")
+        return self
+
+
+class ArtifactIssue(ContractModel):
+    """Visible catalog or graph quality problem."""
+
+    code: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    message: str = Field(min_length=1)
+    artifact_key: str | None = None
+    related_artifact_key: str | None = None
+
+
+class ArtifactCatalog(ContractModel):
+    """Deterministic read-only discovery result over configured artifact roots."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    builder_version: Literal["1.0"] = "1.0"
+    catalog_id: str = Field(pattern=r"^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$")
+    built_at: datetime
+    root_ids: tuple[str, ...] = Field(min_length=1)
+    source_scan_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    entries: tuple[ArtifactEntry, ...]
+    issues: tuple[ArtifactIssue, ...]
+
+    @field_validator("built_at")
+    @classmethod
+    def catalog_timestamp_is_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            raise ValueError("catalog timestamp must include a timezone")
+        return value.astimezone(UTC)
+
+    @model_validator(mode="after")
+    def catalog_is_deterministically_ordered(self) -> "ArtifactCatalog":
+        if len(self.root_ids) != len(set(self.root_ids)) or self.root_ids != tuple(
+            sorted(self.root_ids)
+        ):
+            raise ValueError("catalog root IDs must be unique and sorted")
+        keys = [entry.artifact_key for entry in self.entries]
+        if len(keys) != len(set(keys)) or keys != sorted(keys):
+            raise ValueError("catalog entries must have unique sorted keys")
+        return self
+
+
+class LineageEdge(ContractModel):
+    """Resolution of one explicit child-to-parent reference."""
+
+    child_key: str
+    parent_key: str | None = None
+    relationship: LineageRelationship
+    parent_type: ArtifactType
+    parent_id: str | None = None
+    digest_kind: ArtifactDigestKind
+    expected_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    resolved_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    validation_status: LineageValidationStatus
+
+
+class LineageGraph(ContractModel):
+    """Validated directed lineage graph over one exact catalog scan."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    builder_version: Literal["1.0"] = "1.0"
+    catalog_id: str
+    source_scan_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    node_keys: tuple[str, ...]
+    edges: tuple[LineageEdge, ...]
+    issues: tuple[ArtifactIssue, ...]
+    valid: bool
+
+    @model_validator(mode="after")
+    def graph_is_deterministically_ordered(self) -> "LineageGraph":
+        if self.node_keys != tuple(sorted(set(self.node_keys))):
+            raise ValueError("lineage nodes must be unique and sorted")
+        expected = sorted(
+            self.edges,
+            key=lambda item: (
+                item.child_key,
+                item.relationship.value,
+                item.parent_type.value,
+                item.parent_id or "",
+                item.expected_sha256,
+            ),
+        )
+        if list(self.edges) != expected:
+            raise ValueError("lineage edges must be deterministically ordered")
+        if self.valid != (
+            not self.issues
+            and all(
+                edge.validation_status is LineageValidationStatus.VALID
+                for edge in self.edges
+            )
+        ):
+            raise ValueError("lineage validity does not match issues and edges")
+        return self
+
+
+class ArtifactPage(ContractModel):
+    """Bounded stable page of catalog entries."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    entries: tuple[ArtifactEntry, ...]
+    total_count: int = Field(ge=0)
+    next_cursor: str | None = Field(default=None, pattern=r"^[0-9]+$")

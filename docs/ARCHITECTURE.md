@@ -336,6 +336,15 @@ lineage traversal are read-only. A persisted catalog index, if used, is atomic,
 idempotent, and completely rebuildable; authoritative artifacts remain the
 source of truth.
 
+The initial M15 implementation builds the catalog and graph in memory from
+explicitly configured filesystem roots; it adds no database or background
+writer. Contract-specific adapters validate owning schemas and integrity
+envelopes, expose file/canonical/source digests separately, and extract parent
+references only from persisted identity and digest fields. Reads reject symlink
+escapes and enforce file-count, file-size, page-size, inspection-size, and graph
+traversal bounds. An invalid artifact is represented by an entry and issue,
+never silently discarded or used as a verified lineage parent.
+
 ### FastAPI
 Exposes workload, monitoring, analysis, and knowledge APIs.
 
