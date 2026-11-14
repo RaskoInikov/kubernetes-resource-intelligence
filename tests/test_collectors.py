@@ -220,7 +220,7 @@ def test_kubernetes_collector_reports_missing_optional_data() -> None:
     }
 
 
-def test_kubernetes_collector_reports_absent_resources_and_events() -> None:
+def test_kubernetes_collector_treats_successful_empty_events_as_valid() -> None:
     value = deployment()
     del value["spec"]["template"]["spec"]["containers"][0]["resources"]
 
@@ -230,7 +230,8 @@ def test_kubernetes_collector_reports_absent_resources_and_events() -> None:
 
     fields = {item.field for item in snapshot.missing_data}
     assert "containers.application.resources" in fields
-    assert "events" in fields
+    assert "events" not in fields
+    assert snapshot.events == ()
 
 
 def test_kubernetes_collector_does_not_invent_absent_container_status() -> None:

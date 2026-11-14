@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "approved": true,
+  "decided_at": "2026-11-14T11:22:02Z",
+  "decided_by": "workspace-user",
+  "scope": "G1 only, bound to execution-scope file SHA-256 043c0ab6b37f410c6dd58344df1a590333df0c5121a613e8546d5a5721481eb8: authorize GET-only Kubernetes and Prometheus evidence collection and capture of the exact baseline Pod restart-count snapshot. No application traffic, metric initialization, experiment, Kubernetes mutation, rollout, rollback, cleanup, load Job, G2 action, or G3 action is authorized."
+}

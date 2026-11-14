@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "plan": {
+    "schema_version": "1.0",
+    "plan_version": "1.0",
+    "policy_version": "1.0",
+    "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+    "created_at": "2026-11-14T10:07:02Z",
+    "created_by": "codex-offline-v6-preparation",
+    "source_analysis_id": "analysis-m14-preflight-source",
+    "source_analysis_sha256": "6cf31468819fc03074421ccf4f8f9a7e0e8976c263ba9941b71301259bcda22e",
+    "source_observation_sha256": "3bdd9ca4d13581e6e847b4ea817979533ba79469f8e1ca8fdaa4ddbc8073ef5d",
+    "source_recommendation_id": "increase-cpu-limit",
+    "source_evidence_ids": [
+      "resource-cpu-limit",
+      "series-0001",
+      "series-0002",
+      "series-0003",
+      "series-0004",
+      "series-0007",
+      "series-0008"
+    ],
+    "source_requires_approval": true,
+    "context": "kind-kube-optimizer",
+    "cluster": "kind-kube-optimizer",
+    "namespace": "payments",
+    "workload": "kri-workload",
+    "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91",
+    "baseline_configuration": {
+      "schema_version": "1.0",
+      "cpu_request": "90m",
+      "cpu_limit": "140m",
+      "memory_request": "109Mi",
+      "memory_limit": "192Mi",
+      "replicas": 2
+    },
+    "candidate_configuration": {
+      "schema_version": "1.0",
+      "cpu_request": "90m",
+      "cpu_limit": "220m",
+      "memory_request": "109Mi",
+      "memory_limit": "192Mi",
+      "replicas": 2
+    },
+    "mutation": {
+      "field": "cpu_limit",
+      "baseline_value": "140m",
+      "candidate_value": "220m"
+    },
+    "load_configuration": {
+      "schema_version": "1.0",
+      "workload_mode": "mixed",
+      "concurrency": 4,
+      "request_rate": 20.0,
+      "duration_seconds": 120
+    },
+    "repetitions": 2,
+    "observation_window_seconds": 120,
+    "stop_conditions": [
+      "This plan is prepared only: do not send application traffic or mutate Kubernetes until a separate positive approval binds this exact plan ID, plan digest, and the exact V6 execution-scope digest.",
+      "G1 authorizes GET-only evidence collection only. After plan approval, capture and separately approve the exact baseline Pod names, UIDs, and cumulative restart counts; every baseline gate requires exact identity and count equality.",
+      "G2, if required because /work metrics are absent, authorizes exactly one invalid /work initialization request to each captured Pod and no Kubernetes mutation, load Job, retry, or experiment traffic.",
+      "G3 is required before any Job creation, candidate rollout, rollback, or Job deletion; it must bind the current plan digest, execution-scope digest, approved restart snapshot, live gate evidence, and exact authorized operations.",
+      "The only trial identities are m14v6-base-1-20261114, m14v6-base-2-20261114, m14v6-cand-1-20261114, and m14v6-cand-2-20261114, executed sequentially without retries or overlap.",
+      "Do not start unless the target application remains at the pinned image digest and exact 90m/140m/109Mi/192Mi two-replica baseline.",
+      "Do not start unless cached tag kri-workload:schema12-timeout-20261109 is present on the kind node, the rendered load Job uses imagePullPolicy Never and terminationMessagePolicy File, and every trial Pod resolves to runtime digest import-2026-11-09@sha256:3980b56b915b631157ca6bf8df8ae6c77f503fc77eb7881c25ef402e3325eba8.",
+      "Require every succeeded trial to reconcile one schema-1.2 experiment record containing a schema-1.1 completed load summary whose exit code and counts match the sole owned Pod termination evidence.",
+      "Do not start until Prometheus is ready, both application targets and cAdvisor are healthy, and every required metric family returns usable series; missing application or client failure evidence makes evaluation inconclusive.",
+      "m14-gate-schema-1.2",
+      "After candidate rollout, recover only a current candidate Pod rollout-phase Warning/Unhealthy readiness-probe failure when two immutable health checkpoints at least 60 seconds apart follow rollout, do not overlap a measurement interval, and prove the exact Ready zero-restart Pod set, healthy application/Prometheus/cAdvisor targets, and a Ready pressure-free node.",
+      "Stop on a failed load Job, stuck worker, contradictory or missing lifecycle evidence, any application Pod not Ready, a baseline restart-count increase or regression, candidate restart count above zero, Pod identity change, any unrecovered warning event, node pressure, target or load image drift, configuration drift, co-tenant drift, unavailable required metric, or invalid stabilization evidence. Liveness, unknown-Pod, measurement-window, and inter-trial warnings always stop."
+    ],
+    "rollback_procedure": "After candidate trial 2, or immediately after any post-rollout stop condition, use only the G3-approved scoped workload controller operation with KRI_WORKLOAD_IMAGE=kri-workload:local to re-apply the exact 90m/140m/109Mi/192Mi two-replica baseline; wait for rollout and verify Deployment UID, resources, target image digest, readiness, candidate restart counts, targets, node health, and warning-event classification.",
+    "cleanup_procedure": "After terminal schema-1.2 records and observations are saved and digested, use only the G3-approved cleanup operations to delete the four named V6 plan-owned Jobs; retain immutable artifacts, verify all four Jobs are absent, and never delete the application. If candidate configuration was applied, rollback is mandatory before cleanup is declared verified.",
+    "experiment_artifact_root": "results/experiments",
+    "observation_artifact_root": "results/observations",
+    "objectives": [
+      {
+        "objective_id": "reduce-cpu-throttling",
+        "metric": "throttle_ratio",
+        "direction": "lower",
+        "minimum_relative_improvement": 0.2,
+        "target_value": 0.6,
+        "required": true
+      },
+      {
+        "objective_id": "increase-target-attainment",
+        "metric": "target_attainment",
+        "direction": "higher",
+        "minimum_relative_improvement": 0.1,
+        "target_value": 0.75,
+        "required": true
+      },
+      {
+        "objective_id": "preserve-cpu-efficiency",
+        "metric": "throughput_per_cpu_core",
+        "direction": "higher",
+        "minimum_relative_improvement": 0.0,
+        "target_value": null,
+        "required": true
+      }
+    ],
+    "guardrails": [
+      {
+        "guardrail_id": "p95-latency",
+        "metric": "p95_latency_seconds",
+        "direction": "lower",
+        "maximum_relative_regression": 0.05,
+        "absolute_limit": 0.75
+      },
+      {
+        "guardrail_id": "http-errors",
+        "metric": "error_ratio",
+        "direction": "lower",
+        "maximum_relative_regression": 0.0,
+        "absolute_limit": 0.01
+      },
+      {
+        "guardrail_id": "pod-readiness",
+        "metric": "ready_ratio",
+        "direction": "higher",
+        "maximum_relative_regression": 0.0,
+        "absolute_limit": 1.0
+      },
+      {
+        "guardrail_id": "container-restarts",
+        "metric": "restarts",
+        "direction": "lower",
+        "maximum_relative_regression": 0.0,
+        "absolute_limit": 0.0
+      },
+      {
+        "guardrail_id": "memory-working-set",
+        "metric": "memory_p95_bytes",
+        "direction": "lower",
+        "maximum_relative_regression": 0.15,
+        "absolute_limit": 402653184.0
+      }
+    ]
+  }
+}

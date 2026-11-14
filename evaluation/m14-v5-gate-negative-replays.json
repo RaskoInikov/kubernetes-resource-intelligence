@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "mode": "local_only_derived_replay",
+  "source_evidence_id": "m14-v5-postinit-live",
+  "source_evidence_sha256": "7397135f9acd2e01f0d116efc48279ae51a2a68f6455ef9e8afc4b32b33a74bc",
+  "disclosure": "Each replay changed exactly one copied field and did not contact Kubernetes or Prometheus.",
+  "replays": [
+    {"name": "restart_increase", "change": "first observed restart_count from 2 to 3", "derived_evidence_sha256": "1817b0fd7ab554d3a604e3786735800161dd165970e7c071971502a50582b168", "decision": "stop", "issue": "container_restart_increase"},
+    {"name": "restart_regression", "change": "first observed restart_count from 2 to 1", "derived_evidence_sha256": "669466b38f18d1552be95f658b4ab8da0b915b5048e6191485eaad13271f6d10", "decision": "stop", "issue": "restart_count_regressed"},
+    {"name": "pod_replacement", "change": "first observed Pod UID replaced with a derived UID", "derived_evidence_sha256": "3da32aabf9218773e4162e7af27ef022e25e1761f1e8b91f5b51b5899c9730d9", "decision": "stop", "issue": "baseline_pod_identity_drift"},
+    {"name": "missing_metric", "change": "kri_http_requests_total usable counts set to zero", "derived_evidence_sha256": "b54d94e1edea1a63763bfd6961f611a6a833105bda64392c10c9b16b09ce70a9", "decision": "stop", "issue": "metric_evidence_incomplete"}
+  ]
+}

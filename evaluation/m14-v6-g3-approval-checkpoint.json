@@ -1,0 +1,188 @@
+{
+  "schema_version": "1.0",
+  "status": "awaiting_g3_approval",
+  "prepared_at": "2026-11-14T12:38:48.526Z",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "execution_scope_file_sha256": "043c0ab6b37f410c6dd58344df1a590333df0c5121a613e8546d5a5721481eb8",
+  "plan_bound_evidence": {
+    "g1_approval_file_sha256": "cd247e3997eb1b35ed37fdf251c892ef7e8501ba5be7f8b693d8f1c2ef3b51ed",
+    "g1_baseline_evidence_file_sha256": "28cd5ea3d2cd7226d0526008ab75f547383e072573fc9dd53d447bdf082a68f4",
+    "restart_capture_file_sha256": "338e88525a1154dc4a31b59e1302c7c1ddd14e9d99c832e096a1567b88711aa8",
+    "approved_restart_snapshot_file_sha256": "b110702bfd33cf2262b18168c4db299a3e9dcb2d598e75509763054cc33db174",
+    "g2_initialization_record_file_sha256": "600d18d5e15bcac31ccf1eb1c162bcbf2894cfa15e7d59cbdce05d5f38947d4a",
+    "g2_live_evidence_file_sha256": "8fa942aa1b86f9f984d1f97a61075f2df92dbfe3b85308dcc23f505456dbce82",
+    "g2_live_evidence_canonical_sha256": "bbea634ed5509af830667368f5ea7dd6b75d8f4e1d072cc86302100520e0aa51",
+    "g2_pass_decision_file_sha256": "35c163a722e3508b1e589426dfb9c811fcb4474568413eed08b02b5ae9c1ee29"
+  },
+  "offline_validation": {
+    "plan_contract_valid": true,
+    "plan_digest_valid": true,
+    "g1_approval_contract_valid": true,
+    "restart_snapshot_contract_valid": true,
+    "g2_evidence_contract_valid": true,
+    "g2_decision_replay": "pass",
+    "job_renders_reproduced": 4,
+    "effectiveness_objectives_unchanged_from_v5": true,
+    "schema_1_2_policy_marker_present": true
+  },
+  "fresh_readiness": {
+    "collection_requested_at": "2026-11-14T12:38:12.697Z",
+    "observation_window_started_at": "2026-11-14T12:38:41.484Z",
+    "checked_at": "2026-11-14T12:38:48.526Z",
+    "deployment_uid": "3360fb27-d522-4b1d-9774-aa9e359e301a",
+    "deployment_resource_version": "1533611",
+    "deployment_generation": 5,
+    "observed_generation": 5,
+    "desired_replicas": 2,
+    "ready_replicas": 2,
+    "baseline_resources": "90m/140m/109Mi/192Mi",
+    "workload_image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91",
+    "pods": [
+      {
+        "pod_name": "kri-workload-698f67d7f6-9wrhk",
+        "pod_uid": "0dcd7f27-75d8-4dd0-a9dd-689e4c22a739",
+        "resource_version": "1533498",
+        "ready": true,
+        "restart_count": 0,
+        "initialized_http_400_requests": 1,
+        "initialized_http_400_errors": 1
+      },
+      {
+        "pod_name": "kri-workload-698f67d7f6-ktwpv",
+        "pod_uid": "e404ad36-24fc-4d84-b792-e8cbaa30bb52",
+        "resource_version": "1533546",
+        "ready": true,
+        "restart_count": 0,
+        "initialized_http_400_requests": 1,
+        "initialized_http_400_errors": 1
+      }
+    ],
+    "service_uid": "eeb2f7fd-f6a2-4aea-93c4-4c2fc9cbe6b7",
+    "service_resource_version": "1195039",
+    "service_selector": "app.kubernetes.io/name=kri-workload",
+    "required_metric_families_present": 10,
+    "metric_series_counts": {
+      "container_cpu_usage_seconds_total": 2,
+      "container_cpu_cfs_periods_total": 2,
+      "container_cpu_cfs_throttled_periods_total": 2,
+      "container_cpu_cfs_throttled_seconds_total": 2,
+      "container_memory_working_set_bytes": 2,
+      "kri_http_requests_total": 4,
+      "kri_http_request_errors_total": 2,
+      "kri_http_request_duration_seconds_bucket": 44,
+      "kri_http_request_duration_seconds_sum": 4,
+      "kri_http_request_duration_seconds_count": 4
+    },
+    "healthy_application_targets": 2,
+    "cadvisor_target_healthy": true,
+    "prometheus_target_healthy": true,
+    "node_ready_without_pressure": true,
+    "retained_namespace_events": 0,
+    "v6_jobs": 0,
+    "co_tenants_stable": true
+  },
+  "load_image": {
+    "tag": "kri-workload:schema12-timeout-20261109",
+    "pull_policy": "Never",
+    "local_image_id": "sha256:7a608b497c785452d65fbf9ebd06183d4da29cf6237120fd56de57b489a4733b",
+    "node_tag_manifest_digest": "sha256:7af5d62d6cccddfb75afab26a3a22c72ef1aaac2ac394910e42454a28b1e7b6f",
+    "runtime_image_identity": "import-2026-11-09@sha256:3980b56b915b631157ca6bf8df8ae6c77f503fc77eb7881c25ef402e3325eba8"
+  },
+  "trials": [
+    {
+      "order": 1,
+      "label": "A1",
+      "role": "baseline",
+      "repetition": 1,
+      "trial_id": "m14v6-base-1-20261114",
+      "experiment_id": "m14v6-base-1-20261114",
+      "job_name": "kri-load-m14v6-base-1-20261114",
+      "observation_id": "obs-m14v6-base-1-20261114",
+      "cpu_limit": "140m",
+      "job_spec_sha256": "6ef341ae55d6ef2773326f1b01189c4b197cce2927f4a2f4652458066d87114a"
+    },
+    {
+      "order": 2,
+      "label": "A2",
+      "role": "baseline",
+      "repetition": 2,
+      "trial_id": "m14v6-base-2-20261114",
+      "experiment_id": "m14v6-base-2-20261114",
+      "job_name": "kri-load-m14v6-base-2-20261114",
+      "observation_id": "obs-m14v6-base-2-20261114",
+      "cpu_limit": "140m",
+      "job_spec_sha256": "107ccaa4b950cfe6da365b9987157ab3d66585cd5a0be0bb8c1266da522f681f"
+    },
+    {
+      "order": 3,
+      "label": "B1",
+      "role": "candidate",
+      "repetition": 1,
+      "trial_id": "m14v6-cand-1-20261114",
+      "experiment_id": "m14v6-cand-1-20261114",
+      "job_name": "kri-load-m14v6-cand-1-20261114",
+      "observation_id": "obs-m14v6-cand-1-20261114",
+      "cpu_limit": "220m",
+      "job_spec_sha256": "02fbd8c862d27a8e60d9b0eff74f74e4717b92797ee1b616893f4b2c44950839"
+    },
+    {
+      "order": 4,
+      "label": "B2",
+      "role": "candidate",
+      "repetition": 2,
+      "trial_id": "m14v6-cand-2-20261114",
+      "experiment_id": "m14v6-cand-2-20261114",
+      "job_name": "kri-load-m14v6-cand-2-20261114",
+      "observation_id": "obs-m14v6-cand-2-20261114",
+      "cpu_limit": "220m",
+      "job_spec_sha256": "c7779876ff933c6af96d641a5fd2d92aa3f582b8e82167134529aeef98c35a36"
+    }
+  ],
+  "load_controls": {
+    "workload_mode": "mixed",
+    "concurrency": 4,
+    "request_rate": 20.0,
+    "duration_seconds": 120,
+    "observation_window_seconds": 120,
+    "active_deadline_seconds": 180,
+    "backoff_limit": 0,
+    "sequential_only": true,
+    "retries_authorized": false
+  },
+  "rollout_stabilization": {
+    "gate_schema": "1.2",
+    "minimum_seconds": 60,
+    "checkpoint_count": 2,
+    "checkpoints_must_follow_rollout_completion": true,
+    "may_overlap_measurement": false,
+    "required_candidate_restart_count": 0,
+    "required_state": "exact candidate Pod names and UIDs remain Ready at zero restarts; application, Prometheus, and cAdvisor targets remain healthy; node remains Ready without pressure",
+    "recoverable_warning": "current candidate Pod rollout-phase Warning/Unhealthy readiness-probe failure only",
+    "mandatory_stop_warnings": [
+      "liveness warning",
+      "unknown-Pod warning",
+      "measurement-window warning",
+      "inter-trial warning"
+    ]
+  },
+  "authorized_if_g3_approved": [
+    "For A1, A2, B1, and B2 in exact order, run a fresh schema-1.2 gate and create only the named Job after PASS; retain the terminal schema-1.2 record and complete observation before deleting only that Job.",
+    "After two valid baseline trials, apply exactly one candidate change through the scoped controller: application CPU limit 140m to 220m. Requests, memory, replicas, image, Service, and all other fields remain unchanged; the Deployment controller may manage its ReplicaSets and replace the two application Pods.",
+    "After candidate rollout completes, capture the rollout interval and two immutable stabilization checkpoints at least 60 seconds apart. Require exact new candidate Pod identities, Ready state, restart count zero, healthy targets, and a Ready pressure-free node before the B1 gate.",
+    "Only if required /work metric series are absent for a new candidate Pod, send exactly one invalid /work initialization request to that Pod outside measurement windows; no retry or baseline initialization request is authorized.",
+    "After B2, or immediately after any post-rollout mandatory stop, apply the rollback changing only application CPU limit 220m to 140m; verify exact baseline resources, image, readiness, targets, node health, and rollback events.",
+    "Persist only the four records, four observations, immutable gate decisions, stabilization evidence, trial manifest, rollback and cleanup checks, and final effectiveness report."
+  ],
+  "prohibited": [
+    "Any operation before G3 approval or before a fresh gate PASS for the prospective trial.",
+    "Any fifth Job, overlapping trial, retry, reused V5 identity, or unapproved initialization request.",
+    "Any image build, pull, load, retag, or change to load controls.",
+    "Any change other than CPU limit 140m to 220m and mandatory rollback to 140m; no request, memory, replica, image, Service, monitoring, namespace, ConfigMap, Secret, or co-tenant mutation.",
+    "Continuing after a mandatory stop, repairing evidence, replacing missing values with zero, or reusing an invalid trial.",
+    "Deleting the application Deployment or Service, or deleting a Job before its terminal evidence is retained."
+  ],
+  "approval_artifact_created": false,
+  "experiments_started": false,
+  "kubernetes_mutations_performed": false
+}

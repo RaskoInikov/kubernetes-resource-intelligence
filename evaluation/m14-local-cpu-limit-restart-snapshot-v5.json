@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "plan_id": "m14-kri-workload-cpu-limit-20261113-v5",
+  "plan_sha256": "e7a49222afa3e2fa2c43d91aade273cf20e914818f4239ba9b2a7c31c9df13d1",
+  "captured_at": "2026-11-13T09:48:01Z",
+  "approved": true,
+  "decided_at": "2026-11-13T10:20:56Z",
+  "decided_by": "workspace-user",
+  "scope": "G2 only, bound to restart capture SHA-256 9c5db97cf4b037988eaa07e903dbaafb0d05e6460b35aae6a7abdb5de5e7ada1: approve these exact baseline Pod identities and cumulative restart counts; authorize exactly one direct invalid GET /work?cpu_ms=invalid request to each captured Pod, followed by read-only Prometheus and Kubernetes verification and local-only gate replays. No retry, load experiment, load Job, candidate rollout, rollback, cleanup, G3 action, or Kubernetes resource mutation is authorized.",
+  "pods": [
+    {
+      "pod_name": "kri-workload-698f67d7f6-pnf4q",
+      "pod_uid": "152cb7ca-c6f2-4e4f-aa8c-deaf7a191489",
+      "restart_count": 2
+    },
+    {
+      "pod_name": "kri-workload-698f67d7f6-q5w9c",
+      "pod_uid": "45d0705c-a4d8-4b1d-8280-1ff49c145d93",
+      "restart_count": 2
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "trials": [
+    {
+      "trial_id": "m14v6-base-1-20261114",
+      "role": "baseline",
+      "repetition": 1,
+      "experiment_id": "m14v6-base-1-20261114",
+      "experiment_path": "results/experiments/m14v6-base-1-20261114.json",
+      "experiment_sha256": "1b06ab872148d690a77446a5cf86d7ab80aeddb35aefeb64e485ce565af8c63b",
+      "observation_id": "obs-m14v6-base-1-20261114",
+      "observation_path": "results/observations/obs-m14v6-base-1-20261114.json",
+      "observation_sha256": "64eaaea1584b9aeb66a140ecc2f2ea323a87a3e298a39eb4fada5300cb8df96e",
+      "declared_confounders": []
+    },
+    {
+      "trial_id": "m14v6-base-2-20261114",
+      "role": "baseline",
+      "repetition": 2,
+      "experiment_id": "m14v6-base-2-20261114",
+      "experiment_path": "results/experiments/m14v6-base-2-20261114.json",
+      "experiment_sha256": "e557beffdf189b2bf92c2fea9b310f723fd2d2480db25f407b02f53a7bcd5eec",
+      "observation_id": "obs-m14v6-base-2-20261114",
+      "observation_path": "results/observations/obs-m14v6-base-2-20261114.json",
+      "observation_sha256": "f447e12763e2caf84acb2cc8b477eee937bb3b01e0abe49ec0e292c9d897531c",
+      "declared_confounders": []
+    },
+    {
+      "trial_id": "m14v6-cand-1-20261114",
+      "role": "candidate",
+      "repetition": 1,
+      "experiment_id": "m14v6-cand-1-20261114",
+      "experiment_path": "results/experiments/m14v6-cand-1-20261114.json",
+      "experiment_sha256": "17af7a9343de01ca798b319dc630a2532bf4e163026f77e95aaf64b2144379a1",
+      "observation_id": "obs-m14v6-cand-1-20261114",
+      "observation_path": "results/observations/obs-m14v6-cand-1-20261114.json",
+      "observation_sha256": "9d64e122e49531e5e35118789dc6df462df931d04e17fe652638c54544b75ab8",
+      "declared_confounders": []
+    },
+    {
+      "trial_id": "m14v6-cand-2-20261114",
+      "role": "candidate",
+      "repetition": 2,
+      "experiment_id": "m14v6-cand-2-20261114",
+      "experiment_path": "results/experiments/m14v6-cand-2-20261114.json",
+      "experiment_sha256": "e5dfe9889d7f5e1773c3208635da71ee16a863e2bdd2f27a0daf14d648ef38a0",
+      "observation_id": "obs-m14v6-cand-2-20261114",
+      "observation_path": "results/observations/obs-m14v6-cand-2-20261114.json",
+      "observation_sha256": "92be572596f97ac8ac85079d9db7ba19d694a9731dab5805fa9d55f654bb3b09",
+      "declared_confounders": []
+    }
+  ]
+}

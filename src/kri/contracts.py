@@ -2531,7 +2531,7 @@ class RecommendationEffectivenessReport(ContractModel):
 
     schema_version: Literal["1.0"] = SCHEMA_VERSION
     evaluator_version: Literal["1.0"] = "1.0"
-    policy_version: Literal["1.0"] = "1.0"
+    policy_version: Literal["1.0", "1.1"] = "1.1"
     report_id: str
     created_at: datetime
     plan_id: str

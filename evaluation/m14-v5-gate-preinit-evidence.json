@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.1",
+  "evidence_id": "m14-v5-preinit-live",
+  "trial_id": "m14v5-base-1-20261113",
+  "role": "baseline",
+  "repetition": 1,
+  "collection_started_at": "2026-11-13T10:21:41Z",
+  "checked_at": "2026-11-13T10:21:49Z",
+  "event_cursor": "2026-11-13T10:20:56Z",
+  "workload_snapshot": {
+    "schema_version": "1.0",
+    "observed_at": "2026-11-13T10:21:49Z",
+    "identity": {
+      "cluster": "kind-kube-optimizer",
+      "namespace": "payments",
+      "deployment_name": "kri-workload",
+      "deployment_uid": "3360fb27-d522-4b1d-9774-aa9e359e301a"
+    },
+    "deployment_resource_version": "1402782",
+    "pods": [
+      {
+        "name": "kri-workload-698f67d7f6-pnf4q",
+        "uid": "152cb7ca-c6f2-4e4f-aa8c-deaf7a191489",
+        "ready": true,
+        "restart_count": 2
+      },
+      {
+        "name": "kri-workload-698f67d7f6-q5w9c",
+        "uid": "45d0705c-a4d8-4b1d-8280-1ff49c145d93",
+        "ready": true,
+        "restart_count": 2
+      }
+    ],
+    "container_resources": [
+      {
+        "container_name": "application",
+        "cpu_request": "90m",
+        "cpu_limit": "140m",
+        "memory_request": "109Mi",
+        "memory_limit": "192Mi"
+      }
+    ],
+    "events": [],
+    "missing_data": [
+      {
+        "source": "kubernetes",
+        "field": "events",
+        "reason": "complete GET returned no related events"
+      }
+    ]
+  },
+  "workload_image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91",
+  "load_image_identity": "docker.io/library/import-2026-11-09@sha256:3980b56b915b631157ca6bf8df8ae6c77f503fc77eb7881c25ef402e3325eba8",
+  "load_job_spec_sha256": "102f259527e545db2cd31fa4e650ea0e8e7a309e234ee0c0cc63570d6286561c",
+  "load_image_matches_plan": true,
+  "load_job_matches_plan": true,
+  "events_collection_complete": true,
+  "node_ready": true,
+  "node_pressures": [],
+  "prometheus_ready": true,
+  "healthy_application_targets": 2,
+  "cadvisor_target_healthy": true,
+  "metric_families": [
+    {"family": "container_cpu_usage_seconds_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "container_cpu_cfs_periods_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "container_cpu_cfs_throttled_periods_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "container_cpu_cfs_throttled_seconds_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "container_memory_working_set_bytes", "series_count": 2, "finite_sample_count": 2},
+    {"family": "kri_http_requests_total", "series_count": 0, "finite_sample_count": 0},
+    {"family": "kri_http_request_errors_total", "series_count": 0, "finite_sample_count": 0},
+    {"family": "kri_http_request_duration_seconds_bucket", "series_count": 0, "finite_sample_count": 0},
+    {"family": "kri_http_request_duration_seconds_sum", "series_count": 0, "finite_sample_count": 0},
+    {"family": "kri_http_request_duration_seconds_count", "series_count": 0, "finite_sample_count": 0}
+  ],
+  "co_tenants_stable": true,
+  "approved_baseline_restarts": {
+    "schema_version": "1.0",
+    "plan_id": "m14-kri-workload-cpu-limit-20261113-v5",
+    "plan_sha256": "e7a49222afa3e2fa2c43d91aade273cf20e914818f4239ba9b2a7c31c9df13d1",
+    "captured_at": "2026-11-13T09:48:01Z",
+    "approved": true,
+    "decided_at": "2026-11-13T10:20:56Z",
+    "decided_by": "workspace-user",
+    "scope": "G2 only, exact captured baseline Pods and exactly one invalid initialization request per Pod.",
+    "pods": [
+      {"pod_name": "kri-workload-698f67d7f6-pnf4q", "pod_uid": "152cb7ca-c6f2-4e4f-aa8c-deaf7a191489", "restart_count": 2},
+      {"pod_name": "kri-workload-698f67d7f6-q5w9c", "pod_uid": "45d0705c-a4d8-4b1d-8280-1ff49c145d93", "restart_count": 2}
+    ]
+  },
+  "prior_trials": []
+}

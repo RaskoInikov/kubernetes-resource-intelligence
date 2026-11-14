@@ -261,6 +261,15 @@ inconclusive and retain trial variation, quality limitations, confounders, and
 exact source evidence. Experiment execution, cleanup, and effect calculation
 remain distinguishable.
 
+Effectiveness policy 1.1 treats a successful empty Kubernetes event query as
+complete negative evidence. The M3 collector therefore stores an empty event
+tuple without `MissingData`; it still fails collection on transport/protocol
+errors and records missing timestamps on related events. The offline evaluator
+also recognizes the exact legacy empty-event warning only with an empty retained
+event set for immutable observations
+without suppressing any other quality issue. Reports created under policy 1.0
+remain readable and immutable.
+
 The M14 error guardrail remains strict when a Job completes with measured
 request failures. Each trial retains the application-observed HTTP error ratio
 and the client failure ratio `(request_failures + request_timeouts) /
@@ -283,6 +292,34 @@ all required objectives pass and no guardrail regresses; unmet objectives are
 ineffective, guardrail violations are harmful, and any integrity or sufficiency
 failure is inconclusive. Rollback and cleanup verification are reported but do
 not alter the measured outcome classification.
+
+M14 execution uses a deterministic, read-only gate immediately before every
+trial. The gate consumes the exact digest-bound plan and approval, a fresh
+workload/monitoring evidence snapshot, and immutable evidence for every earlier
+trial in the sequence. Baseline gates compare exact Pod name/UID restart counts
+with a separately approved, plan-bound post-approval snapshot; historical
+nonzero counts are allowed, but an increase, decrease, or Pod replacement
+stops. Candidate gates require every newly rolled Pod to start and remain at
+zero restarts. The gate otherwise fails closed on missing timestamps, missing
+event or metric evidence, readiness/configuration drift, an invalid earlier
+trial, or an unrecovered warning event. Warning events are classified by their
+source interval as candidate-rollout, prior measurement-window, or inter-trial
+evidence. Schema 1.2 is active only when the digest-approved plan's stop
+conditions contain the exact `m14-gate-schema-1.2` marker; otherwise the gate
+stops. With that binding, it may classify only a candidate Pod `Unhealthy`
+event whose message is a readiness-probe failure inside the rollout interval as
+recovered.
+Recovery requires two immutable post-rollout checkpoints at least 60 seconds
+apart, outside every recorded measurement interval, and before the prospective
+trial: both must contain the exact current Pod name/UID set, Ready state,
+unchanged known zero restart counts, all application targets, healthy Prometheus
+and cAdvisor, and a Ready pressure-free node. A missing,
+short, unhealthy, identity-drifted, or restart-drifted stabilization remains a
+stop. Liveness warnings and every measurement-window or inter-trial warning
+always stop. Schema-1.1 evidence keeps its original all-warnings-stop semantics,
+so retained V5 evidence and decisions are not rewritten or reinterpreted. Gate
+decisions are evidence artifacts only; they cannot create a Job, roll out a
+candidate, repair monitoring, or rewrite retained experiments.
 
 ### Artifact Catalog and Lineage
 

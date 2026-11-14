@@ -32,12 +32,16 @@ from kri.contracts import (
     ExperimentState,
     LoadConfiguration,
     ObservationSnapshot,
+    QualityIssue,
     RecommendationEffectivenessReport,
     ResourceMutation,
     VerificationStatus,
     WorkloadConfiguration,
 )
 from kri.observations import ObservationStore, ObservationStoreError
+
+EFFECTIVENESS_POLICY_VERSION = "1.1"
+LEGACY_EMPTY_EVENT_SET_REASON = "no related events were reported"
 
 
 def canonical_digest(value: object) -> str:
@@ -205,7 +209,14 @@ def _measurement(
         if pods and all(item.restart_count is not None for item in pods)
         else None
     )
-    limitations = [item.message for item in observation.quality_report.issues]
+    limitations = [
+        item.message
+        for item in observation.quality_report.issues
+        if _quality_issue_blocks_effectiveness(
+            item,
+            event_set_is_empty=not observation.workload_snapshot.events,
+        )
+    ]
     for metric, value in (
         ("throughput", throughput),
         ("p95 latency", latency),
@@ -272,6 +283,20 @@ def _measurement(
             )
         ),
         limitations=tuple(dict.fromkeys(limitations)),
+    )
+
+
+def _quality_issue_blocks_effectiveness(
+    issue: QualityIssue, *, event_set_is_empty: bool
+) -> bool:
+    """Return false only for the exact legacy representation of an empty event set."""
+
+    return not (
+        event_set_is_empty
+        and issue.code == "source_missing_data"
+        and issue.source == "kubernetes"
+        and issue.field == "events"
+        and issue.message == LEGACY_EMPTY_EVENT_SET_REASON
     )
 
 
@@ -437,7 +462,7 @@ def classify_measurements(
     tuple[EffectivenessMetricResult, ...],
     tuple[EffectivenessIssue, ...],
 ]:
-    """Apply policy 1.0 without hiding missing values or trial variation."""
+    """Apply policy 1.1 without hiding missing values or trial variation."""
 
     collected_issues = list(issues)
     counts = Counter(item.role for item in measurements)
@@ -638,6 +663,7 @@ def evaluate_effectiveness(
     if created_at.tzinfo is None:
         raise ValueError("report clock returned a naive timestamp")
     return RecommendationEffectivenessReport(
+        policy_version=EFFECTIVENESS_POLICY_VERSION,
         report_id=report_id,
         created_at=created_at,
         plan_id=plan.plan_id,

@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0",
+  "plan_id": "m14-kri-workload-cpu-limit-20261113-v5",
+  "plan_sha256": "e7a49222afa3e2fa2c43d91aade273cf20e914818f4239ba9b2a7c31c9df13d1",
+  "approved": true,
+  "decided_at": "2026-11-13T09:47:28Z",
+  "decided_by": "workspace-user",
+  "scope": "G1 only: authorize GET-only evidence collection to recapture and prepare the G2 baseline restart snapshot. No application or Prometheus traffic, experiment, Kubernetes mutation, rollout, rollback, cleanup, load Job, metric initialization, or G2 restart-snapshot approval is authorized."
+}

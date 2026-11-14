@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "g2_restart_snapshot_capture",
+  "status": "awaiting_g2_approval",
+  "plan_id": "m14-kri-workload-cpu-limit-20261113-v5",
+  "plan_sha256": "e7a49222afa3e2fa2c43d91aade273cf20e914818f4239ba9b2a7c31c9df13d1",
+  "g1_approval_sha256": "c190ba4853e39a79de519d3646991684a8a2ce9058b0b0e140b3fad512875984",
+  "collection_started_at": "2026-11-13T09:47:53Z",
+  "captured_at": "2026-11-13T09:48:01Z",
+  "source": {
+    "operation": "kubernetes_get",
+    "context": "kind-kube-optimizer",
+    "namespace": "payments",
+    "deployment": "kri-workload",
+    "pod_label_selector": "app.kubernetes.io/name=kri-workload"
+  },
+  "deployment": {
+    "uid": "3360fb27-d522-4b1d-9774-aa9e359e301a",
+    "resource_version": "1402782",
+    "generation": 3,
+    "observed_generation": 3,
+    "desired_replicas": 2,
+    "ready_replicas": 2,
+    "image": "kri-workload:local",
+    "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91",
+    "cpu_request": "90m",
+    "cpu_limit": "140m",
+    "memory_request": "109Mi",
+    "memory_limit": "192Mi"
+  },
+  "pods": [
+    {
+      "pod_name": "kri-workload-698f67d7f6-pnf4q",
+      "pod_uid": "152cb7ca-c6f2-4e4f-aa8c-deaf7a191489",
+      "resource_version": "1467640",
+      "phase": "Running",
+      "ready": true,
+      "container_ready": true,
+      "restart_count": 2,
+      "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91"
+    },
+    {
+      "pod_name": "kri-workload-698f67d7f6-q5w9c",
+      "pod_uid": "45d0705c-a4d8-4b1d-8280-1ff49c145d93",
+      "resource_version": "1467641",
+      "phase": "Running",
+      "ready": true,
+      "container_ready": true,
+      "restart_count": 2,
+      "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91"
+    }
+  ]
+}

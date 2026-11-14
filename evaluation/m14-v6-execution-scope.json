@@ -1,0 +1,130 @@
+{
+  "schema_version": "1.0",
+  "status": "prepared_unapproved",
+  "prepared_at": "2026-11-14T10:07:02Z",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "plan_envelope_file_sha256": "a7f95f451c03b0f42748164923d785eecf216fa12e9cca12119795040b7f78b2",
+  "gate_schema": "1.2",
+  "rollout_stabilization": {
+    "minimum_seconds": 60,
+    "checkpoint_count": 2,
+    "must_follow_rollout": true,
+    "may_overlap_measurement": false,
+    "candidate_pod_restart_count": 0,
+    "recoverable_event": "current candidate Pod rollout-phase Warning/Unhealthy readiness-probe failure only"
+  },
+  "trials": [
+    {
+      "order": 1,
+      "role": "baseline",
+      "repetition": 1,
+      "trial_id": "m14v6-base-1-20261114",
+      "experiment_id": "m14v6-base-1-20261114",
+      "job_name": "kri-load-m14v6-base-1-20261114",
+      "observation_id": "obs-m14v6-base-1-20261114",
+      "cpu_limit": "140m",
+      "job_spec_sha256": "6ef341ae55d6ef2773326f1b01189c4b197cce2927f4a2f4652458066d87114a"
+    },
+    {
+      "order": 2,
+      "role": "baseline",
+      "repetition": 2,
+      "trial_id": "m14v6-base-2-20261114",
+      "experiment_id": "m14v6-base-2-20261114",
+      "job_name": "kri-load-m14v6-base-2-20261114",
+      "observation_id": "obs-m14v6-base-2-20261114",
+      "cpu_limit": "140m",
+      "job_spec_sha256": "107ccaa4b950cfe6da365b9987157ab3d66585cd5a0be0bb8c1266da522f681f"
+    },
+    {
+      "order": 3,
+      "role": "candidate",
+      "repetition": 1,
+      "trial_id": "m14v6-cand-1-20261114",
+      "experiment_id": "m14v6-cand-1-20261114",
+      "job_name": "kri-load-m14v6-cand-1-20261114",
+      "observation_id": "obs-m14v6-cand-1-20261114",
+      "cpu_limit": "220m",
+      "job_spec_sha256": "02fbd8c862d27a8e60d9b0eff74f74e4717b92797ee1b616893f4b2c44950839"
+    },
+    {
+      "order": 4,
+      "role": "candidate",
+      "repetition": 2,
+      "trial_id": "m14v6-cand-2-20261114",
+      "experiment_id": "m14v6-cand-2-20261114",
+      "job_name": "kri-load-m14v6-cand-2-20261114",
+      "observation_id": "obs-m14v6-cand-2-20261114",
+      "cpu_limit": "220m",
+      "job_spec_sha256": "c7779876ff933c6af96d641a5fd2d92aa3f582b8e82167134529aeef98c35a36"
+    }
+  ],
+  "load_controls": {
+    "workload_mode": "mixed",
+    "concurrency": 4,
+    "request_rate": 20.0,
+    "duration_seconds": 120,
+    "active_deadline_seconds": 180,
+    "backoff_limit": 0,
+    "sequential_only": true,
+    "retries_authorized": false
+  },
+  "approval_gates": [
+    {
+      "gate": "G1",
+      "approval_required": true,
+      "authorizes": [
+        "GET-only Kubernetes and Prometheus evidence collection",
+        "capture of the exact baseline Pod restart-count snapshot"
+      ],
+      "prohibits": [
+        "application traffic",
+        "Kubernetes mutation",
+        "load experiment"
+      ]
+    },
+    {
+      "gate": "G2",
+      "approval_required": true,
+      "conditional": "only if required /work metric series are absent",
+      "authorizes": [
+        "exactly one invalid /work initialization request to each G1-captured Pod",
+        "GET-only live schema-1.2 gate verification"
+      ],
+      "prohibits": [
+        "Kubernetes mutation",
+        "request retry",
+        "load experiment"
+      ]
+    },
+    {
+      "gate": "G3",
+      "approval_required": true,
+      "authorizes_only": [
+        "create each of the four named Jobs sequentially after its fresh gate PASS",
+        "change only application CPU limit 140m to 220m after two valid baseline trials",
+        "initialize each new candidate Pod exactly once outside measurement windows if metrics are absent",
+        "change only application CPU limit 220m to 140m after B2 or immediately after a post-rollout stop",
+        "delete only each named Job after its terminal record and observation are immutable"
+      ],
+      "requires_binding": [
+        "exact plan ID and plan SHA-256",
+        "exact execution-scope file SHA-256",
+        "approved baseline restart snapshot",
+        "fresh live gate evidence",
+        "all authorized operations and prohibitions"
+      ]
+    }
+  ],
+  "prohibited": [
+    "Any mutation or traffic not authorized by the active approval gate.",
+    "Any fifth Job, overlapping trial, retry, or reuse of a V5 trial identity.",
+    "Any request, memory, replica, image, Service, monitoring, namespace, ConfigMap, Secret, or co-tenant mutation.",
+    "Continuing after a mandatory stop or treating an invalid trial as retained evidence.",
+    "Deleting the application Deployment or Service, or deleting a Job before retaining its terminal evidence."
+  ],
+  "approval_artifacts_created": false,
+  "kubernetes_evidence_collected": false,
+  "experiments_started": false
+}

@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.2",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "evidence_id": "m14-v6-g3-gate-b1",
+  "evidence_sha256": "a0ef039fcc0e924227eef15e734824fe79fe29fc7112f7dc0d78017f9a2a46e5",
+  "trial_id": "m14v6-cand-1-20261114",
+  "role": "candidate",
+  "repetition": 1,
+  "checked_at": "2026-11-14T14:33:28.581000Z",
+  "decision": "pass",
+  "scoped_events": [
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "Scheduled",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-d8lkm",
+      "timestamp": "2026-11-14T14:26:52.005215Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "Pulled",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-d8lkm",
+      "timestamp": "2026-11-14T14:26:52Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "Created",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-d8lkm",
+      "timestamp": "2026-11-14T14:26:52Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "Started",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-d8lkm",
+      "timestamp": "2026-11-14T14:26:52Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Warning",
+      "reason": "Unhealthy",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-d8lkm",
+      "timestamp": "2026-11-14T14:26:54Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "Scheduled",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-jnnfp",
+      "timestamp": "2026-11-14T14:26:56.833986Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "Pulled",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-jnnfp",
+      "timestamp": "2026-11-14T14:26:57Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "Created",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-jnnfp",
+      "timestamp": "2026-11-14T14:26:57Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "Started",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-jnnfp",
+      "timestamp": "2026-11-14T14:26:57Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Warning",
+      "reason": "Unhealthy",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-jnnfp",
+      "timestamp": "2026-11-14T14:26:59Z"
+    },
+    {
+      "phase": "inter_trial",
+      "event_type": "Normal",
+      "reason": "ScalingReplicaSet",
+      "involved_kind": "Deployment",
+      "involved_name": "kri-workload",
+      "timestamp": "2026-11-14T14:26:51Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "ScalingReplicaSet",
+      "involved_kind": "Deployment",
+      "involved_name": "kri-workload",
+      "timestamp": "2026-11-14T14:26:56Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "ScalingReplicaSet",
+      "involved_kind": "Deployment",
+      "involved_name": "kri-workload",
+      "timestamp": "2026-11-14T14:26:56Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Normal",
+      "reason": "ScalingReplicaSet",
+      "involved_kind": "Deployment",
+      "involved_name": "kri-workload",
+      "timestamp": "2026-11-14T14:27:01Z"
+    }
+  ],
+  "recovered_rollout_warnings": [
+    {
+      "phase": "rollout",
+      "event_type": "Warning",
+      "reason": "Unhealthy",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-d8lkm",
+      "timestamp": "2026-11-14T14:26:54Z"
+    },
+    {
+      "phase": "rollout",
+      "event_type": "Warning",
+      "reason": "Unhealthy",
+      "involved_kind": "Pod",
+      "involved_name": "kri-workload-f89f88bf8-jnnfp",
+      "timestamp": "2026-11-14T14:26:59Z"
+    }
+  ],
+  "issues": []
+}

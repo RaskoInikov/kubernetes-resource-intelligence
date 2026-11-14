@@ -1,0 +1,111 @@
+{
+  "schema_version": "1.0",
+  "status": "four_trials_completed_rollback_restored_with_warning_evidence_effectiveness_inconclusive",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "checkpoint_sha256": "db1d22e21c8cf4eec95c59d9364d2870047097eddf5f3df21e03f64b876f9bcf",
+  "g3_approval_sha256": "cf2aa466f51adaae7828062eeb455d88c751a230c0395eb663a1f5a44ecb2a78",
+  "executed_at": "2026-11-14T14:13:45Z",
+  "completed_at": "2026-11-14T14:42:27.793Z",
+  "trials": [
+    {
+      "order": 1,
+      "experiment_id": "m14v6-base-1-20261114",
+      "status": "succeeded_and_cleaned",
+      "gate_evidence_file_sha256": "f7b3db03aa76e036bd2193a71219ce7f16a3a2f23e095fe38075fcb6994fc5c8",
+      "gate_decision_file_sha256": "df4bd9d1f7f5cafafb8c923e4662fd23aca305d02df471aac6dafbf375c7f52a",
+      "experiment_file_sha256": "1b06ab872148d690a77446a5cf86d7ab80aeddb35aefeb64e485ce565af8c63b",
+      "experiment_canonical_sha256": "f540edefc6763aee691bdae34b72ec246254bc341adee8700ebc2175ed5feafb",
+      "observation_file_sha256": "64eaaea1584b9aeb66a140ecc2f2ea323a87a3e298a39eb4fada5300cb8df96e",
+      "requests_completed": 1542,
+      "requests_succeeded": 1539,
+      "request_timeouts": 3,
+      "request_failures": 0,
+      "stuck_workers": 0
+    },
+    {
+      "order": 2,
+      "experiment_id": "m14v6-base-2-20261114",
+      "status": "succeeded_and_cleaned",
+      "gate_evidence_file_sha256": "eb8141118b93ac190b3c31cfd3b8a9b143e538ad113e3b1bc87ff5d26c1b49fa",
+      "gate_decision_file_sha256": "7dbc8836856126a95f858e2f99e35ed22a90b6c222a2ba1d5ef24ae4c48d9f7b",
+      "experiment_file_sha256": "e557beffdf189b2bf92c2fea9b310f723fd2d2480db25f407b02f53a7bcd5eec",
+      "experiment_canonical_sha256": "2ee553c5c728e5393c699a3a02dc0ea18c0b0477af553b8eb9e19926bae37784",
+      "observation_file_sha256": "f447e12763e2caf84acb2cc8b477eee937bb3b01e0abe49ec0e292c9d897531c",
+      "requests_completed": 1528,
+      "requests_succeeded": 1525,
+      "request_timeouts": 3,
+      "request_failures": 0,
+      "stuck_workers": 0
+    },
+    {
+      "order": 3,
+      "experiment_id": "m14v6-cand-1-20261114",
+      "status": "succeeded_and_cleaned",
+      "gate_evidence_file_sha256": "b76325f2cb74aa8bfdbe67c6d76c7e5cc1113caa9a14f73c526aacc0edf0ecfe",
+      "gate_decision_file_sha256": "cff4c72cce50d19e3dee1746ce692dbe97cf0e281f9bff6efaa772aeafc869f8",
+      "experiment_file_sha256": "17af7a9343de01ca798b319dc630a2532bf4e163026f77e95aaf64b2144379a1",
+      "experiment_canonical_sha256": "f7ae0f321a2df3b08d3f12f7b0acac0e728c28fdd78a259be09a85ff493b8cac",
+      "observation_file_sha256": "9d64e122e49531e5e35118789dc6df462df931d04e17fe652638c54544b75ab8",
+      "requests_completed": 2023,
+      "requests_succeeded": 2020,
+      "request_timeouts": 3,
+      "request_failures": 0,
+      "stuck_workers": 0
+    },
+    {
+      "order": 4,
+      "experiment_id": "m14v6-cand-2-20261114",
+      "status": "succeeded_and_cleaned",
+      "gate_evidence_file_sha256": "3d77dcbf79e919ea42ed29c035696f6f2824207af4752e0967e0107777dbc72a",
+      "gate_decision_file_sha256": "533c98965b6b33e0c62c5a5186ca1ba34a77ff192853658995e5d76c84d20365",
+      "experiment_file_sha256": "e5dfe9889d7f5e1773c3208635da71ee16a863e2bdd2f27a0daf14d648ef38a0",
+      "experiment_canonical_sha256": "a0c3802ecf2062b6170fc108556a0fb7a8d7110f2c0f8a7082fb7dbfe3b7deed",
+      "observation_file_sha256": "92be572596f97ac8ac85079d9db7ba19d694a9731dab5805fa9d55f654bb3b09",
+      "requests_completed": 2040,
+      "requests_succeeded": 2039,
+      "request_timeouts": 1,
+      "request_failures": 0,
+      "stuck_workers": 0
+    }
+  ],
+  "candidate_pretrial": {
+    "rollout_started_at": "2026-11-14T14:26:51.264Z",
+    "rollout_completed_at": "2026-11-14T14:27:59.740Z",
+    "stabilization_started_at": "2026-11-14T14:29:51.300Z",
+    "stabilization_completed_at": "2026-11-14T14:31:36.920Z",
+    "candidate_capture_sha256": "edccaea7b50da2a85db64df7632092ecd2b88a298bcb7b00411310d246830df1",
+    "candidate_initialization_sha256": "ee49e59939c12bbb2411c213dca024e81466132a325479f7cc71d04d4abc746c",
+    "candidate_pods_started_at_zero_restarts": true,
+    "initialization_requests_per_pod": 1,
+    "recovered_rollout_readiness_warnings": 2
+  },
+  "rollback": {
+    "started_at": "2026-11-14T14:41:15.063Z",
+    "verified_at": "2026-11-14T14:42:27.793Z",
+    "deployment_uid": "3360fb27-d522-4b1d-9774-aa9e359e301a",
+    "deployment_generation": 7,
+    "resources": "90m/140m/109Mi/192Mi",
+    "workload_image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91",
+    "ready_replicas": 2,
+    "rollback_pod_restart_counts": [0, 0],
+    "healthy_application_targets": 2,
+    "cadvisor_target_healthy": true,
+    "prometheus_ready": true,
+    "node_ready_without_pressure": true,
+    "plan_owned_jobs": 0,
+    "warning_events": 4,
+    "verification": "resource_and_health_restored_with_transient_rollback_probe_warnings"
+  },
+  "effectiveness": {
+    "manifest_file_sha256": "e99e4a370d8ccf83dba71a0aa80aaa646a5be88aa759176b4515f563919d1960",
+    "report_file_sha256": "2273c63e937c81b28abb532dedd6e130f404581799911baff505ef870058a778",
+    "report_canonical_sha256": "ca819a68bd6c9e3e57295e0d3b8bdeef92f882b8072a1fb80d7823b9aa94202b",
+    "classification": "inconclusive"
+  },
+  "limitations": [
+    "Both baseline observations explicitly retain missing Kubernetes related-event evidence and are degraded; the strict evaluator therefore reports measurement_incomplete and does not convert event absence into zero.",
+    "The candidate throughput mean increased 31.91% and target attainment passed, but throttle-ratio improvement was only 6.64% versus the required 20%, and throughput per CPU core regressed 6.87%.",
+    "Rollback restored baseline resources and health but emitted two transient readiness and two transient liveness probe warnings, so rollback is health-verified rather than event-free."
+  ]
+}

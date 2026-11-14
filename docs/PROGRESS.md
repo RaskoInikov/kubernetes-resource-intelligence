@@ -2,7 +2,8 @@
 
 ## Current milestone
 M14 — Evidence-based recommendation effectiveness (offline implementation
-complete; V4 real-cluster evaluation inconclusive and valid acceptance pending)
+complete; immutable V6 policy-1.0 report inconclusive, policy 1.1 corrected,
+and valid acceptance pending)
 
 ## Completed
 - M14 adds schema-1.0 digest envelopes for a preflight plan and outcome report,
@@ -17,6 +18,26 @@ complete; V4 real-cluster evaluation inconclusive and valid acceptance pending)
   forces missing, incomparable, corrupted, or confounded evidence to
   inconclusive. It contains no Kubernetes mutation path and refuses report
   overwrite.
+- Effectiveness policy 1.1 treats a successful empty Kubernetes Events result
+  as complete negative evidence. New collections store `events: []` without a
+  missing-data marker. Offline evaluation suppresses only the exact legacy
+  `kubernetes/events/no related events were reported` warning when the retained
+  event set is empty; collection
+  failures, malformed/timestampless related events, and every other missing or
+  invalid required input remain blocking. Policy-1.0 reports remain parseable
+  and immutable.
+- Deterministic M14 execution gates now evaluate a fresh, digest-bound evidence
+  record immediately before every trial. They require exact positive plan
+  approval, the complete prior-trial sequence with terminal schema-1.2
+  lifecycle evidence, exact role configuration, Ready Pods, healthy monitoring
+  targets, finite samples for all ten metric families, a stable node/co-tenants,
+  and complete timestamped event evidence. Schema 1.1 baseline gates require a
+  separately approved, plan-bound Pod name/UID/count snapshot and reject count
+  increases, decreases, or identity replacement; candidate gates require zero
+  restarts on every check. Post-cursor events retain rollout,
+  prior-measurement-window, or inter-trial scope; a warning in any class returns
+  `stop`. The read-only command persists the decision without overwriting
+  evidence and exits nonzero on a stop.
 - M13 adds a versioned, digest-bound quality dataset with distinct author and
   reviewer roles, leakage notes, two retained finding-bearing incident cases,
   fixed Qwen3 identity/options, two repetitions, reviewed facts,
@@ -916,15 +937,221 @@ complete; V4 real-cluster evaluation inconclusive and valid acceptance pending)
   production build. README local links, `git diff --check`, tracked-file secret
   patterns, and retained M14 plan/approval/manifest schemas were checked without
   contacting or mutating Kubernetes or external services.
+- M14 execution-gate verification passed on 2026-11-13 with Ruff, formatting,
+  strict mypy over 53 source files, 371 offline Python tests at 100% statement
+  and branch coverage, ten Vitest tests, strict TypeScript, and a Vite
+  production build. No Kubernetes command, external-service call, trial rerun,
+  or retained V1-V4 artifact change occurred.
+- Live read-only execution-gate verification on 2026-11-13 queried the existing
+  kind cluster and Prometheus through GET-only API calls. The unchanged live
+  state correctly returned `stop`: both Ready application Pods had restart
+  count 2 and all five `/work` application metric families were absent, while
+  the five container families, workload/image/configuration, node, targets,
+  load image, and offline Job render passed. A local-only normalized replay
+  returned `pass`; a candidate replay separately classified injected rollout
+  and prior-measurement warnings and stopped on both. Final GETs confirmed
+  unchanged Deployment/Pod identity and state and no load Job or event. The
+  procedure and evidence digest are recorded in
+  `docs/M14_EXECUTION_GATE_LIVE_VERIFICATION.md`; no experiment or Kubernetes
+  mutation occurred and M14 acceptance remains pending. This retained run used
+  schema 1.0's now-superseded absolute-zero baseline restart rule; schema 1.1
+  still stops the observed state for its missing `/work` families.
+- Read-only blocker diagnosis on 2026-11-13 traced both application restart
+  counts to kind-node lifecycle interruptions. All long-lived system and
+  workload containers recorded the same `255/Unknown` termination at
+  `2026-11-11T14:01:57Z`, aligned with the Docker node start at
+  `14:01:56.504Z`; no OOM or application exception was present. Process-local,
+  lazily created metrics reset with the application, health probes recreated
+  only `/healthz`, and the six-hour Prometheus retention no longer contains the
+  old `/work` series. The minimal future remediation is to gate baseline Pods
+  on no restart-count increase from an approved preflight and, after separate
+  approval, initialize all five `/work` families with one bounded invalid
+  request per exact Pod outside measurement windows. Details are in
+  `docs/M14_GATE_BLOCKER_DIAGNOSIS.md`. No request, experiment, or resource
+  mutation was performed.
+- Execution-gate schema 1.1 implemented the diagnosed restart remediation
+  offline on 2026-11-13. Baseline evidence now requires a separately approved
+  exact-plan snapshot of unique Pod names, UIDs, and cumulative counts captured
+  after plan approval and approved before the event cursor. Equal historical
+  nonzero counts pass; increases, decreases, replacement identities, missing
+  counts, or invalid/missing restart approval stop. Candidate Pods must report
+  zero at every gate. Twenty focused offline tests passed at 100% statement and
+  branch coverage; the full 379-test offline Python suite also passed at 100%
+  coverage with Ruff and strict mypy, without Kubernetes access or mutation.
+- An approval-gated remediation and live-verification procedure was prepared in
+  `docs/M14_GATE_INITIALIZATION_AND_LIVE_VERIFICATION_PLAN.md`. It separates
+  exact M14 plan approval, post-approval capture and approval of the per-Pod
+  restart snapshot, the two Pod-specific invalid `/work` requests, live
+  schema-1.1 gate verification, and clearly labeled local-only mandatory-stop
+  replays. Preparation performed no Kubernetes or Prometheus operation, sent no
+  application request, ran no experiment, and created no approval artifact.
+- The V5 G1 read-only preflight was completed on 2026-11-13 and recorded in
+  `docs/M14_G1_READ_ONLY_PREFLIGHT_V5.md`. The validated unapproved envelope is
+  `evaluation/m14-local-cpu-limit-plan-v5.json`, with plan ID
+  `m14-kri-workload-cpu-limit-20261113-v5` and canonical plan SHA-256
+  `e7a49222afa3e2fa2c43d91aade273cf20e914818f4239ba9b2a7c31c9df13d1`.
+  GET-only live checks found the exact 2/2 Ready baseline, both Pods still at
+  restart count 2, a healthy node and monitoring targets, all five container
+  families, and the known absence of all five `/work` families. The Pod capture
+  is provisional because the formal G2 restart snapshot must follow positive
+  G1 approval. No approval artifact, G2 request, application traffic,
+  experiment, or Kubernetes mutation occurred.
+- The user approved V5 G1 GET-only evidence collection at
+  `2026-11-13T09:47:28Z`; the exact scoped record is retained in
+  `evaluation/m14-local-cpu-limit-approval-v5.json`. A fresh post-approval
+  Kubernetes GET captured the same two Ready Pod UIDs at restart count 2 and
+  exact baseline image/resources in
+  `evaluation/m14-local-cpu-limit-restart-capture-v5.json`. The capture remains
+  explicitly `awaiting_g2_approval`; no approved restart snapshot was
+  fabricated, and no Prometheus or application traffic, experiment, or
+  Kubernetes mutation occurred.
+- G2 initialization and live schema-1.1 verification completed on 2026-11-13
+  under the exact V5 plan and restart-capture approval. One invalid `/work`
+  request reached each approved Pod, and Prometheus retained exactly one HTTP
+  400 request per Pod plus all five application families. The pre-initialization
+  gate stopped only on missing metrics; the fresh post-initialization live gate
+  passed with exact restart counts `2, 2`, all ten required families, healthy
+  targets/node, and no events or drift. Four local-only single-field replays
+  stopped on restart increase, restart regression, Pod replacement, and missing
+  metrics respectively. Final GETs proved Kubernetes resource identity and
+  state unchanged and no load Job present. The Pod proxy suppressed response
+  bodies, so their digests are explicitly unavailable and no prohibited retry
+  was attempted. Details are in
+  `docs/M14_G2_INITIALIZATION_AND_LIVE_GATE_V5.md`; G3 and all experiments remain
+  unauthorized.
+- The final V5 G3 approval checkpoint was prepared without experiment execution
+  or mutation in `docs/M14_G3_APPROVAL_CHECKPOINT_V5.md` and
+  `evaluation/m14-v5-g3-approval-checkpoint.json`. Fresh GET-only checks found
+  the exact approved baseline Pods still Ready at restart counts `2, 2`, all
+  ten metrics present, healthy targets/node, no event, no KRI load Job, and no
+  future V5 artifacts. The checkpoint fixes four sequential Job/observation
+  identities and render digests, the sole CPU-limit candidate/rollback changes,
+  conditional one-request-per-new-candidate-Pod initialization, evidence-first
+  cleanup, and mandatory per-trial schema-1.1 gates. No G3 approval artifact,
+  application request, Job, rollout, rollback, or experiment was created.
+- V5 G3 execution ran on 2026-11-14 under the exact approved checkpoint. A1 and
+  A2 passed fresh gates, completed successfully, retained replay-valid
+  observations with all ten metric families, and were cleaned up evidence-first.
+  Candidate rollout and exactly-once per-Pod metric initialization completed on
+  two zero-restart Pods, but the B1 gate found two `Warning/Unhealthy` readiness
+  events and classified both as `rollout`. It returned `STOP` before any
+  candidate load Job; B2 was not reached. Mandatory rollback restored exact
+  baseline resources, two Ready zero-restart Pods, healthy targets and node,
+  stable co-tenants, and zero load Jobs. Three transient probe warnings occurred
+  during rollback, so event-free rollback is not claimed. Evidence and outcome
+  are recorded in `evaluation/m14-v5-g3-execution-record.json` and
+  `docs/M14_LOCAL_EXPERIMENT_REPORT_V5.md`; no A/B result is computable.
+- M14 execution-gate policy schema 1.2 was implemented offline on 2026-11-14.
+  Only a current candidate Pod's rollout-phase `Warning/Unhealthy` readiness
+  failure can recover, and only after two explicit post-rollout checkpoints at
+  least 60 seconds apart prove exact Pod identities, Ready state, unchanged zero
+  restarts, healthy application/Prometheus/cAdvisor targets, and a Ready
+  pressure-free node before the prospective trial. Stabilization must not
+  overlap a recorded measurement interval, but a completed baseline window may
+  validly precede candidate rollout and stabilization. Liveness, unknown-Pod,
+  measurement-window, and inter-trial warnings remain mandatory stops; missing,
+  short, unhealthy, identity-drifted, or restart-drifted stabilization fails
+  closed. The exact `m14-gate-schema-1.2` marker must also be present in the
+  digest-approved plan or the gate stops with `execution_policy_not_approved`;
+  evidence cannot retroactively weaken an older approval. Schema 1.1 retains
+  the original all-warnings-stop behavior. The exact V5 B1 evidence hash remains
+  `4daf091d...` and replays to its original two rollout warning stops. All 391
+  offline tests, repository Ruff, strict mypy for 18 source files, and
+  `git diff --check` passed. No experiment or external service operation ran.
+- M14 V6 was prepared offline on 2026-11-14 as plan
+  `m14-kri-workload-cpu-limit-20261114-v6`, canonical plan SHA-256
+  `88fa6229...`. It preserves the V5 objectives, guardrails, load configuration,
+  baseline, and candidate while binding the exact schema-1.2 stabilization
+  marker and four fresh V6 trial/Job/observation identities. The separate
+  execution scope records G1 GET-only, conditional G2 metric initialization,
+  and G3 Kubernetes mutation authority; all require explicit approval and no
+  approval artifact was created. Offline contract, digest, policy-equality,
+  fresh-identity, and Job-render checks passed. All 393 offline tests,
+  repository Ruff, strict mypy for 18 source files, and `git diff --check`
+  passed. No Kubernetes or Prometheus access, application traffic, or
+  experiment occurred.
+- V6 G1 GET-only collection was explicitly approved and completed on
+  2026-11-14. The exact baseline remained 2/2 Ready at
+  `90m/140m/109Mi/192Mi`; Pods
+  `kri-workload-698f67d7f6-9wrhk` and
+  `kri-workload-698f67d7f6-ktwpv` were captured at restart count zero with the
+  pinned image. The node and all required targets were healthy, no namespace
+  Event or V6 Job was present, and nine metric families were usable.
+  `kri_http_request_errors_total` had no series, so G2 remains required. The
+  restart capture (`338e8852...`) is awaiting separate approval and is not an
+  approved restart snapshot. Collection stopped before any request, experiment,
+  Kubernetes mutation, G2, or G3 action. All 394 offline tests, repository
+  Ruff, strict mypy for 19 checked files, and `git diff --check` passed.
+- V6 G2 was explicitly approved and completed on 2026-11-14. The exact G1
+  restart capture was converted to an approved plan-bound snapshot at counts
+  `0, 0`. Exactly one invalid `/work` request was sent to each captured Pod with
+  no retry; Prometheus proved one HTTP 400 request and error per exact Pod. A
+  fresh schema-1.2 gate found unchanged Pod identities/restarts, all ten metric
+  families, healthy targets/node, exact resources/images/Job render, no Event,
+  and no V6 Job. It returned `PASS` with canonical evidence SHA-256
+  `bbea634e...`. G2 stopped before any experiment, Kubernetes mutation, or G3
+  action. All 395 offline tests, repository Ruff, strict mypy for 19 checked
+  files, and `git diff --check` passed.
+- The final V6 G3 checkpoint was prepared without approval or mutation on
+  2026-11-14. All plan-bound file hashes/contracts, the retained G2 `PASS`
+  replay, and four offline Job renders remain valid. Fresh GET-only readiness
+  found the exact approved zero-restart baseline Pods, all ten metric families,
+  exactly one initialized HTTP 400 per Pod, healthy targets/node/co-tenants, no
+  Event, and no V6 Job. Checkpoint SHA-256 is `db1d22e2...`; it binds the exact
+  A1/A2/candidate-rollout/stabilization/B1/B2/rollback sequence and remains
+  `awaiting_g3_approval`. All 396 offline tests, repository Ruff, strict mypy
+  for 19 checked files, and `git diff --check` passed. No experiment traffic or
+  Kubernetes mutation ran.
+- V6 G3 was explicitly approved and executed on 2026-11-14. All four fresh
+  schema-1.2 gates passed; A1, A2, B1, and B2 completed without request failures,
+  stuck workers, or application Pod restarts, and every terminal record and
+  observation was retained before Job cleanup. Two candidate rollout readiness
+  warnings recovered through healthy zero-restart checkpoints 105.62 seconds
+  apart and were not measurement-window instability. The strict effectiveness
+  policy-1.0 classification is `inconclusive`: A1 and A2 retain the then-used
+  legacy empty-event marker, producing two blocking `measurement_incomplete`
+  issues. Candidate throughput improved 31.91% and target
+  attainment passed, but throttle improvement missed its 20% objective and
+  throughput-per-CPU regressed 6.87%. Rollback restored
+  `90m/140m/109Mi/192Mi`, 2/2 Ready zero-restart Pods, healthy targets/node, and
+  zero V6 Jobs; four transient rollback probe warnings remain explicit. See
+  `docs/M14_LOCAL_EXPERIMENT_REPORT_V6.md` and
+  `evaluation/m14-v6-g3-execution-record.json`.
+- M14 effectiveness policy 1.1 corrected the empty-event semantics offline on
+  2026-11-14 without changing any V6 artifact. A successful Kubernetes Events
+  GET with no related events now remains an explicit empty tuple and no longer
+  creates `MissingData`. The evaluator recognizes only the exact legacy marker
+  when the retained event set is empty in retained observations; negative cases
+  prove that collection failure and a related event without a timestamp still
+  block. An in-memory replay of the
+  four digest-bound V6 trials has policy `1.1`, no measurement limitations or
+  issues, and classification `ineffective`: the empty-event defect is resolved,
+  while the unchanged effectiveness objectives still do not pass. Digest tests
+  freeze all 29 V6 documentation/evaluation artifacts plus eight
+  experiment/observation files;
+  the retained policy-1.0 report remains byte-identical and `inconclusive`. All
+  403 offline tests, repository Ruff and formatting, strict mypy for 54 source
+  files, and `git diff --check` passed. No Kubernetes access, mutation, traffic,
+  artifact rewrite, or experiment occurred.
+- A separate immutable policy-1.1 effectiveness report was persisted on
+  2026-11-14 at
+  `evaluation/m14-local-cpu-limit-report-v6-policy-1-1.json` without rerunning
+  any trial. Its file SHA-256 is `fe256b95...`, its canonical report SHA-256 is
+  `a67229d6...`, and it binds the unchanged V6 plan and four digest-verified
+  experiment/observation pairs. The report contains four complete measurements,
+  no issues or limitations, verified rollback/cleanup, and the deterministic
+  classification `ineffective`: target attainment passed, but throttling and
+  throughput-per-CPU objectives failed. The original policy-1.0 report remains
+  byte-identical at SHA-256 `2273c63e...` and `inconclusive`; the historical V6
+  digest audit still passes. All 404 offline tests, repository Ruff and
+  formatting, strict mypy for 54 source files, and `git diff --check` passed.
+  No Kubernetes access, application traffic, mutation, or experiment occurred.
 
 ## Next
-Revise the M14 procedure so readiness and warning-event stop gates are checked
-before every candidate trial, then obtain explicit approval before any new
-cluster mutation. A future run must retain at least two valid baseline and two
-valid candidate trials, terminal lifecycle and complete metrics, and separate
-rollback/cleanup verification. The current V4 evidence remains inconclusive and
-must not be reused as successful acceptance. M15 must not begin until valid M14
-acceptance evidence exists; M14–M17 must complete before M18 begins.
+The separate policy-1.1 report is the corrected evaluation of retained V6
+evidence; never overwrite it, the V6 policy-1.0 report, or source artifacts. It
+is `ineffective`, so it is not M14 acceptance. M15 must not begin until valid
+M14 acceptance evidence exists; M14–M17 must complete before M18 begins.
 
 ## Known limitations
 - The cluster Metrics API was unavailable during M1 verification; load evidence
@@ -933,12 +1160,13 @@ acceptance evidence exists; M14–M17 must complete before M18 begins.
 - M15–M18 are planned but not implemented. M10 and M11 are loopback-only
   development tools and do not provide production authentication,
   authorization, TLS, or deployment packaging.
-- M14 real-cluster acceptance remains incomplete. V4 observed 40.59% higher
-  throughput and 23.50% lower p95 latency, but failed the throttling and CPU
-  efficiency objectives. Candidate trials also continued after readiness-warning
-  stop conditions, so the authoritative classification is `inconclusive`, not a
-  verified optimization success. Earlier attempts remain retained as superseded
-  or incomplete evidence.
+- M14 real-cluster acceptance remains incomplete. V6 validly executed all four
+  trials and observed 31.91% higher mean throughput. Its immutable policy-1.0
+  report remains `inconclusive`; a policy-1.1 offline replay correctly accepts
+  the empty baseline event sets but is `ineffective` because throttle
+  improvement missed the required objective and CPU efficiency regressed.
+  Neither result is a verified optimization success. Earlier attempts remain
+  retained as superseded or incomplete evidence.
 - M11 has offline component coverage and a production build, but has not yet
   been exercised in a browser against live Kubernetes, Prometheus, and Qdrant
   services.

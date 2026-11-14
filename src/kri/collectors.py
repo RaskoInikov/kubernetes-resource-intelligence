@@ -178,14 +178,6 @@ class KubernetesCollector:
                 )
             )
         events = self._events(event_list, identity, pods, missing)
-        if not events:
-            missing.append(
-                MissingData(
-                    source="kubernetes",
-                    field="events",
-                    reason="no related events were reported",
-                )
-            )
         return WorkloadSnapshot(
             observed_at=observed_at,
             identity=identity,

@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0",
+  "plan_id": "m14-kri-workload-cpu-limit-20261113-v5",
+  "plan_sha256": "e7a49222afa3e2fa2c43d91aade273cf20e914818f4239ba9b2a7c31c9df13d1",
+  "approved": true,
+  "decided_at": "2026-11-13T17:47:47Z",
+  "decided_by": "workspace-user",
+  "scope": "G3 only, bound to evaluation/m14-v5-g3-approval-checkpoint.json SHA-256 8e4043b56cb71739f56c8c90af79aac9847541d522cc98812b574a7b0a406435: execute the checkpoint-bound four-trial sequence m14v5-base-1-20261113, m14v5-base-2-20261113, m14v5-cand-1-20261113, and m14v5-cand-2-20261113 in that order; enforce every mandatory gate; change only the application CPU limit from 140m to 220m after two valid baseline trials; initialize metrics exactly once per captured zero-restart candidate Pod outside measurement windows; restore the CPU limit to 140m after B2 or any post-rollout stop; delete only the four named Jobs after their terminal records and observations are retained; and persist the approved evidence. No fifth trial, retry, overlapping load, or other resource mutation is authorized."
+}

@@ -169,3 +169,33 @@ FastAPI contracts. The browser owns presentation and interaction state only;
 it never contacts Kubernetes, Prometheus, Qdrant, or Ollama directly and never
 calculates analysis, validation, or experiment effects. TLS and identity policy
 remain deployment-platform boundaries unless later scope explicitly changes.
+
+## D026 — Evidence-Bound Rollout Warning Recovery
+
+Supersede M14's unconditional rollout-warning stop only when the digest-approved
+plan contains the exact `m14-gate-schema-1.2` stop-condition marker and the gate
+evidence uses schema 1.2. A current candidate Pod's rollout-phase `Unhealthy`
+readiness-probe
+warning is recoverable after two explicit post-rollout health checkpoints at
+least 60 seconds apart prove the exact Pod set remained Ready at zero restarts,
+all required targets stayed healthy, and the node stayed Ready without pressure.
+The stabilization interval must not intersect a recorded measurement interval;
+a completed baseline measurement may precede candidate rollout and
+stabilization.
+Do not recover liveness warnings, unknown-Pod warnings, warning types or reasons
+outside that narrow form, or any measurement-window/inter-trial warning. Missing
+or inconsistent stabilization evidence fails closed. Preserve schema-1.1
+behavior and all retained V5 artifacts unchanged; policy changes apply only to
+newly approved plans and evidence.
+
+## D027 — Empty Event Sets Are Evidence
+
+Treat a successful Kubernetes Events GET with no events related to the observed
+Deployment/current Pods as a valid empty observation, not missing data. M3 must
+continue to fail on transport/protocol errors and retain malformed or missing
+timestamps as explicit quality evidence. M14 effectiveness policy 1.1 recognizes
+both the new empty representation and the exact legacy marker `no related events
+were reported` when the retained event set is empty; it does not suppress other
+quality issues or unavailable required
+measurements. Preserve policy-1.0 reports and all retained V6 bytes unchanged;
+any new interpretation is emitted only in a new policy-1.1 report.

@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "rollout_started_at": "2026-11-14T14:26:51.264Z",
+  "rollout_completed_at": "2026-11-14T14:27:59.740Z",
+  "captured_at": "2026-11-14T14:27:59.740Z",
+  "deployment_uid": "3360fb27-d522-4b1d-9774-aa9e359e301a",
+  "deployment_resource_version": "1554522",
+  "deployment_generation": 6,
+  "cpu_limit": "220m",
+  "pods": [
+    {"pod_name": "kri-workload-f89f88bf8-d8lkm", "pod_uid": "b9889dff-6172-47f0-a391-d8db0f12fc9b", "ready": true, "restart_count": 0},
+    {"pod_name": "kri-workload-f89f88bf8-jnnfp", "pod_uid": "cd24af3e-77db-45df-8ad4-76cc430b98e0", "ready": true, "restart_count": 0}
+  ],
+  "plan_owned_jobs": 0
+}

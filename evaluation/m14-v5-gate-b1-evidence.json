@@ -1,0 +1,90 @@
+{
+  "schema_version": "1.1",
+  "evidence_id": "m14-v5-gate-b1",
+  "trial_id": "m14v5-cand-1-20261113",
+  "role": "candidate",
+  "repetition": 1,
+  "collection_started_at": "2026-11-14T08:56:17Z",
+  "checked_at": "2026-11-14T08:56:18Z",
+  "event_cursor": "2026-11-13T17:47:47Z",
+  "workload_snapshot": {
+    "schema_version": "1.0",
+    "observed_at": "2026-11-14T08:56:18Z",
+    "identity": {"cluster": "kind-kube-optimizer", "namespace": "payments", "deployment_name": "kri-workload", "deployment_uid": "3360fb27-d522-4b1d-9774-aa9e359e301a"},
+    "deployment_resource_version": "1533025",
+    "pods": [
+      {"name": "kri-workload-f89f88bf8-l4lfk", "uid": "c672c249-68c9-44e3-8cfa-5d1ca28000a8", "ready": true, "restart_count": 0},
+      {"name": "kri-workload-f89f88bf8-p2mk2", "uid": "c4a348f4-d0e0-4962-a179-3f34e4e2eb35", "ready": true, "restart_count": 0}
+    ],
+    "container_resources": [{"container_name": "application", "cpu_request": "90m", "cpu_limit": "220m", "memory_request": "109Mi", "memory_limit": "192Mi"}],
+    "events": [
+      {"event_type": "Normal", "reason": "Scheduled", "message": "Successfully assigned payments/kri-workload-f89f88bf8-l4lfk to kube-optimizer-control-plane", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-l4lfk", "timestamp": "2026-11-14T08:51:59.296337Z"},
+      {"event_type": "Normal", "reason": "Pulled", "message": "Container image \"kri-workload:local\" already present on machine and can be accessed by the pod", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-l4lfk", "timestamp": "2026-11-14T08:51:59Z"},
+      {"event_type": "Normal", "reason": "Created", "message": "Container created", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-l4lfk", "timestamp": "2026-11-14T08:51:59Z"},
+      {"event_type": "Normal", "reason": "Started", "message": "Container started", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-l4lfk", "timestamp": "2026-11-14T08:51:59Z"},
+      {"event_type": "Warning", "reason": "Unhealthy", "message": "Readiness probe failed: connection refused", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-l4lfk", "timestamp": "2026-11-14T08:52:00Z"},
+      {"event_type": "Normal", "reason": "Scheduled", "message": "Successfully assigned payments/kri-workload-f89f88bf8-p2mk2 to kube-optimizer-control-plane", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-p2mk2", "timestamp": "2026-11-14T08:52:02.359498Z"},
+      {"event_type": "Normal", "reason": "Pulled", "message": "Container image \"kri-workload:local\" already present on machine and can be accessed by the pod", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-p2mk2", "timestamp": "2026-11-14T08:52:02Z"},
+      {"event_type": "Normal", "reason": "Created", "message": "Container created", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-p2mk2", "timestamp": "2026-11-14T08:52:02Z"},
+      {"event_type": "Normal", "reason": "Started", "message": "Container started", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-p2mk2", "timestamp": "2026-11-14T08:52:02Z"},
+      {"event_type": "Warning", "reason": "Unhealthy", "message": "Readiness probe failed: connection refused", "involved_kind": "Pod", "involved_name": "kri-workload-f89f88bf8-p2mk2", "timestamp": "2026-11-14T08:52:05Z"},
+      {"event_type": "Normal", "reason": "ScalingReplicaSet", "message": "Scaled up replica set kri-workload-f89f88bf8 from 0 to 1", "involved_kind": "Deployment", "involved_name": "kri-workload", "timestamp": "2026-11-14T08:51:59Z"},
+      {"event_type": "Normal", "reason": "ScalingReplicaSet", "message": "Scaled down replica set kri-workload-698f67d7f6 from 2 to 1", "involved_kind": "Deployment", "involved_name": "kri-workload", "timestamp": "2026-11-14T08:52:02Z"},
+      {"event_type": "Normal", "reason": "ScalingReplicaSet", "message": "Scaled up replica set kri-workload-f89f88bf8 from 1 to 2", "involved_kind": "Deployment", "involved_name": "kri-workload", "timestamp": "2026-11-14T08:52:02Z"},
+      {"event_type": "Normal", "reason": "ScalingReplicaSet", "message": "Scaled down replica set kri-workload-698f67d7f6 from 1 to 0", "involved_kind": "Deployment", "involved_name": "kri-workload", "timestamp": "2026-11-14T08:52:07Z"}
+    ],
+    "missing_data": []
+  },
+  "workload_image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91",
+  "load_image_identity": "docker.io/library/import-2026-11-09@sha256:3980b56b915b631157ca6bf8df8ae6c77f503fc77eb7881c25ef402e3325eba8",
+  "load_job_spec_sha256": "50298bf280e1f0677a60a1b7f643082a40606475101d711787ff4d70bcd57db5",
+  "load_image_matches_plan": true,
+  "load_job_matches_plan": true,
+  "events_collection_complete": true,
+  "node_ready": true,
+  "node_pressures": [],
+  "prometheus_ready": true,
+  "healthy_application_targets": 2,
+  "cadvisor_target_healthy": true,
+  "metric_families": [
+    {"family": "container_cpu_usage_seconds_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "container_cpu_cfs_periods_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "container_cpu_cfs_throttled_periods_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "container_cpu_cfs_throttled_seconds_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "container_memory_working_set_bytes", "series_count": 2, "finite_sample_count": 2},
+    {"family": "kri_http_requests_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "kri_http_request_errors_total", "series_count": 2, "finite_sample_count": 2},
+    {"family": "kri_http_request_duration_seconds_bucket", "series_count": 22, "finite_sample_count": 22},
+    {"family": "kri_http_request_duration_seconds_sum", "series_count": 2, "finite_sample_count": 2},
+    {"family": "kri_http_request_duration_seconds_count", "series_count": 2, "finite_sample_count": 2}
+  ],
+  "co_tenants_stable": true,
+  "prior_trials": [
+    {
+      "role": "baseline", "repetition": 1,
+      "experiment": {
+        "schema_version": "1.2", "experiment_id": "m14v5-base-1-20261113",
+        "workload_configuration": {"schema_version": "1.0", "cpu_request": "90m", "cpu_limit": "140m", "memory_request": "109Mi", "memory_limit": "192Mi", "replicas": 2},
+        "load_configuration": {"schema_version": "1.0", "workload_mode": "mixed", "concurrency": 4, "request_rate": 20.0, "duration_seconds": 120},
+        "start_timestamp": "2026-11-14T08:40:39.639748Z", "job_uid": "97f778ac-761d-40f0-b222-40ac11a1d7da", "job_start_timestamp": "2026-11-14T08:40:40Z", "end_timestamp": "2026-11-14T08:42:44Z", "lifecycle_state": "succeeded", "termination_reason": "CompletionsReached", "termination_message": "Reached expected number of succeeded pods", "termination_source": "kubernetes",
+        "load_summary": {"schema_version": "1.1", "execution_status": "completed", "execution_failure_reason": null, "exit_code": 0, "requests_started": 1443, "requests_completed": 1443, "requests_succeeded": 1439, "request_failures": 0, "request_timeouts": 4, "stuck_workers": 0}
+      },
+      "experiment_sha256": "aab46951c295bcee1b4a0a6dc59270f7e7733c5d84205b64d4f839f1255b32ed", "observation_id": "obs-m14v5-base-1-20261113", "observation_sha256": "261624240a0ebd36fa137460fe5128ffa0176774f1d012039cbbe06da75d7867", "observation_window_start": "2026-11-14T08:40:40Z", "observation_window_end": "2026-11-14T08:42:40Z", "retained_at": "2026-11-14T08:43:57.915427Z"
+    },
+    {
+      "role": "baseline", "repetition": 2,
+      "experiment": {
+        "schema_version": "1.2", "experiment_id": "m14v5-base-2-20261113",
+        "workload_configuration": {"schema_version": "1.0", "cpu_request": "90m", "cpu_limit": "140m", "memory_request": "109Mi", "memory_limit": "192Mi", "replicas": 2},
+        "load_configuration": {"schema_version": "1.0", "workload_mode": "mixed", "concurrency": 4, "request_rate": 20.0, "duration_seconds": 120},
+        "start_timestamp": "2026-11-14T08:47:17.810551Z", "job_uid": "a1191be9-f65c-4c55-aa3e-f6cf288adff0", "job_start_timestamp": "2026-11-14T08:47:18Z", "end_timestamp": "2026-11-14T08:49:22Z", "lifecycle_state": "succeeded", "termination_reason": "CompletionsReached", "termination_message": "Reached expected number of succeeded pods", "termination_source": "kubernetes",
+        "load_summary": {"schema_version": "1.1", "execution_status": "completed", "execution_failure_reason": null, "exit_code": 0, "requests_started": 1493, "requests_completed": 1493, "requests_succeeded": 1489, "request_failures": 0, "request_timeouts": 4, "stuck_workers": 0}
+      },
+      "experiment_sha256": "4ded1945527ec4dc0e5f4eff25aa01d349c45d98d6690cd69f86068888bfd372", "observation_id": "obs-m14v5-base-2-20261113", "observation_sha256": "2119409cd59cf8eaba48036ed5bd95ba8aa3c09224c4bba725b94f02bf5e7c97", "observation_window_start": "2026-11-14T08:47:18Z", "observation_window_end": "2026-11-14T08:49:18Z", "retained_at": "2026-11-14T08:50:10.791338Z"
+    }
+  ],
+  "rollout_started_at": "2026-11-14T08:51:58Z",
+  "rollout_completed_at": "2026-11-14T08:52:53Z",
+  "prior_measurement_started_at": "2026-11-14T08:47:18Z",
+  "prior_measurement_completed_at": "2026-11-14T08:49:18Z"
+}

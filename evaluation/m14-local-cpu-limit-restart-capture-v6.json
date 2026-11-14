@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "g1_restart_snapshot_capture",
+  "status": "awaiting_g2_approval",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "execution_scope_file_sha256": "043c0ab6b37f410c6dd58344df1a590333df0c5121a613e8546d5a5721481eb8",
+  "g1_approval_file_sha256": "cd247e3997eb1b35ed37fdf251c892ef7e8501ba5be7f8b693d8f1c2ef3b51ed",
+  "collection_started_at": "2026-11-14T11:22:02Z",
+  "captured_at": "2026-11-14T11:23:26Z",
+  "source": {
+    "operation": "kubernetes_get",
+    "context": "kind-kube-optimizer",
+    "namespace": "payments",
+    "deployment": "kri-workload",
+    "pod_label_selector": "app.kubernetes.io/name=kri-workload"
+  },
+  "deployment": {
+    "uid": "3360fb27-d522-4b1d-9774-aa9e359e301a",
+    "resource_version": "1533611",
+    "generation": 5,
+    "observed_generation": 5,
+    "desired_replicas": 2,
+    "ready_replicas": 2,
+    "image": "kri-workload:local",
+    "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91",
+    "cpu_request": "90m",
+    "cpu_limit": "140m",
+    "memory_request": "109Mi",
+    "memory_limit": "192Mi"
+  },
+  "pods": [
+    {
+      "pod_name": "kri-workload-698f67d7f6-9wrhk",
+      "pod_uid": "0dcd7f27-75d8-4dd0-a9dd-689e4c22a739",
+      "resource_version": "1533498",
+      "phase": "Running",
+      "ready": true,
+      "container_ready": true,
+      "restart_count": 0,
+      "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91"
+    },
+    {
+      "pod_name": "kri-workload-698f67d7f6-ktwpv",
+      "pod_uid": "e404ad36-24fc-4d84-b792-e8cbaa30bb52",
+      "resource_version": "1533546",
+      "phase": "Running",
+      "ready": true,
+      "container_ready": true,
+      "restart_count": 0,
+      "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91"
+    }
+  ]
+}

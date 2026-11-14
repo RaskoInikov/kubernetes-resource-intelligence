@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "candidate_capture_path": "evaluation/m14-v6-candidate-restart-capture.json",
+  "status": "completed_with_evidence_limitation",
+  "requests": [
+    {
+      "pod_name": "kri-workload-f89f88bf8-d8lkm",
+      "pod_uid": "b9889dff-6172-47f0-a391-d8db0f12fc9b",
+      "path": "/work?cpu_ms=invalid",
+      "started_at": "2026-11-14T14:29:00.616Z",
+      "completed_at": "2026-11-14T14:29:00.735Z",
+      "attempt_count": 1,
+      "kubectl_exit_code": 1,
+      "proxy_result": "Error from server (BadRequest): the server rejected our request for an unknown reason",
+      "prometheus_status_code": "400",
+      "prometheus_request_count": 1,
+      "prometheus_error_count": 1,
+      "response_body_sha256": null
+    },
+    {
+      "pod_name": "kri-workload-f89f88bf8-jnnfp",
+      "pod_uid": "cd24af3e-77db-45df-8ad4-76cc430b98e0",
+      "path": "/work?cpu_ms=invalid",
+      "started_at": "2026-11-14T14:28:56.705Z",
+      "completed_at": "2026-11-14T14:28:56.815Z",
+      "attempt_count": 1,
+      "kubectl_exit_code": 1,
+      "proxy_result": "Error from server (BadRequest): the server rejected our request for an unknown reason",
+      "prometheus_status_code": "400",
+      "prometheus_request_count": 1,
+      "prometheus_error_count": 1,
+      "response_body_sha256": null
+    }
+  ],
+  "verified_at": "2026-11-14T14:29:51.852Z",
+  "limitation": "The Kubernetes Pod proxy preserved the upstream HTTP 400 classification but suppressed the application response body. Prometheus independently retained exactly one status_code=400 /work request and one error-counter increment for each exact captured candidate Pod. No retry was made."
+}

@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "status": "stopped_at_b1_gate_rollback_restored_with_warning_evidence",
+  "plan_id": "m14-kri-workload-cpu-limit-20261113-v5",
+  "plan_sha256": "e7a49222afa3e2fa2c43d91aade273cf20e914818f4239ba9b2a7c31c9df13d1",
+  "checkpoint_sha256": "8e4043b56cb71739f56c8c90af79aac9847541d522cc98812b574a7b0a406435",
+  "g3_approval_sha256": "14dc0c068b25ba372194a764a2c8b6638bda6e12e6ddda14e6f22e180437a03c",
+  "executed_at": "2026-11-14T08:40:39Z",
+  "stopped_at": "2026-11-14T08:56:18Z",
+  "trials": [
+    {
+      "order": 1,
+      "experiment_id": "m14v5-base-1-20261113",
+      "status": "succeeded_and_cleaned",
+      "gate_decision_sha256": "a689580cb208e7a7aaa1ec18ae205b539840d02be2fefc6b12dad17779e94b62",
+      "experiment_file_sha256": "6aad750c42a2b860b0494e7f874fffaffb68e4b74d8aa1706a710ee214bdc4e2",
+      "experiment_canonical_sha256": "aab46951c295bcee1b4a0a6dc59270f7e7733c5d84205b64d4f839f1255b32ed",
+      "observation_file_sha256": "261624240a0ebd36fa137460fe5128ffa0176774f1d012039cbbe06da75d7867",
+      "requests_completed": 1443,
+      "requests_succeeded": 1439,
+      "request_timeouts": 4,
+      "request_failures": 0,
+      "stuck_workers": 0
+    },
+    {
+      "order": 2,
+      "experiment_id": "m14v5-base-2-20261113",
+      "status": "succeeded_and_cleaned",
+      "gate_decision_sha256": "0d57c790a2b399dbbb7128310b005fe05698c5da1aa46b357875d740ebfaf38f",
+      "experiment_file_sha256": "03bcba525a918b83fcbef9175ba12e0e6fff6d22f5eb408f4a6b0ce85b5a81e2",
+      "experiment_canonical_sha256": "4ded1945527ec4dc0e5f4eff25aa01d349c45d98d6690cd69f86068888bfd372",
+      "observation_file_sha256": "2119409cd59cf8eaba48036ed5bd95ba8aa3c09224c4bba725b94f02bf5e7c97",
+      "requests_completed": 1493,
+      "requests_succeeded": 1489,
+      "request_timeouts": 4,
+      "request_failures": 0,
+      "stuck_workers": 0
+    },
+    {
+      "order": 3,
+      "experiment_id": "m14v5-cand-1-20261113",
+      "status": "not_started_mandatory_gate_stop",
+      "gate_evidence_sha256": "4daf091dc77de6e51d8982481a8a6b8ac280dfad4525783307bbc5dde85ea26f",
+      "gate_decision_sha256": "b168f1401472dc87657d6a57f15e2d353e3aeb882586ae718b849fb1eaf71975",
+      "stop_issues": [
+        {"code": "warning_event", "phase": "rollout", "reason": "Unhealthy", "pod": "kri-workload-f89f88bf8-l4lfk", "timestamp": "2026-11-14T08:52:00Z"},
+        {"code": "warning_event", "phase": "rollout", "reason": "Unhealthy", "pod": "kri-workload-f89f88bf8-p2mk2", "timestamp": "2026-11-14T08:52:05Z"}
+      ]
+    },
+    {
+      "order": 4,
+      "experiment_id": "m14v5-cand-2-20261113",
+      "status": "not_reached_after_mandatory_stop"
+    }
+  ],
+  "candidate_pretrial": {
+    "rollout_started_at": "2026-11-14T08:51:58Z",
+    "rollout_completed_at": "2026-11-14T08:52:53Z",
+    "candidate_capture_sha256": "aaf094ccd4b4e9cd64f0e340a17d3982814ae883ba44c2fe60432ab1b39f99f5",
+    "candidate_initialization_sha256": "0229f6698da8e804f13c7b01469fcb1e4a5ec7e5cffab7cd36f7152beded8de5",
+    "candidate_pods_started_at_zero_restarts": true,
+    "initialization_requests_per_pod": 1,
+    "candidate_job_created": false
+  },
+  "rollback": {
+    "started_at": "2026-11-14T08:57:48Z",
+    "verified_at": "2026-11-14T08:59:13Z",
+    "deployment_uid": "3360fb27-d522-4b1d-9774-aa9e359e301a",
+    "service_uid": "eeb2f7fd-f6a2-4aea-93c4-4c2fc9cbe6b7",
+    "resources": "90m/140m/109Mi/192Mi",
+    "ready_replicas": 2,
+    "rollback_pod_restart_counts": [0, 0],
+    "healthy_application_targets": 2,
+    "cadvisor_target_healthy": true,
+    "node_ready_without_pressure": true,
+    "co_tenants_stable": true,
+    "plan_owned_jobs": 0,
+    "warning_events": 3,
+    "verification": "resource_and_health_restored_with_transient_rollback_probe_warnings"
+  },
+  "effectiveness_result": "not_computable_no_candidate_trial",
+  "limitations": [
+    "The B1 gate correctly classified two rollout Warning/Unhealthy events separately from measurement-window instability and stopped before candidate traffic.",
+    "The rollback restored baseline resources and health but itself emitted three transient probe Warning events, so event-free rollback verification did not pass.",
+    "No candidate experiment or observation exists; no A/B effectiveness conclusion is permitted."
+  ]
+}

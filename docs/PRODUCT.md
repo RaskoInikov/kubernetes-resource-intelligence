@@ -65,6 +65,9 @@ validation, retrieval, or Kubernetes calculations itself.
   unsupported claims and failed validations remain visible.
 - Resource recommendations are evaluated only through bounded, approved,
   controlled experiments with explicit mutations and cleanup.
+- Experiment gates distinguish transient rollout readiness recovery from
+  measurement instability only through explicit, timestamped stabilization
+  evidence; missing or contradictory evidence remains a mandatory stop.
 - Kubernetes resource changes always require explicit approval. No
   LLM-generated patch is applied directly and no recommendation is applied
   autonomously.

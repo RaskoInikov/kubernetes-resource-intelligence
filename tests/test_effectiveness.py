@@ -23,8 +23,10 @@ from kri.contracts import (
     EffectivenessTrialReference,
     ExperimentRecord,
     ExperimentState,
+    KubernetesEvent,
     LoadConfiguration,
     LoadExecutionSummary,
+    MissingData,
     RecommendationEffectivenessReportEnvelope,
     ResourceMutation,
     TerminationSource,
@@ -43,7 +45,7 @@ from kri.effectiveness import (
     evaluate_effectiveness,
     file_digest,
 )
-from kri.observations import ObservationStore
+from kri.observations import ObservationBuilder, ObservationStore
 from scripts.evaluate_ab_experiments import _run_m14
 from tests.test_analysis import START, analyzer, complete_series, observation
 
@@ -745,6 +747,72 @@ def test_incomplete_measurement_is_preserved_and_blocks(tmp_path: Path) -> None:
         clock=lambda: NOW,
     )
     assert "measurement_incomplete" in {item.code for item in report.issues}
+
+
+@pytest.mark.parametrize(
+    ("field", "reason", "event_set_is_empty", "blocks"),
+    [
+        ("events", "no related events were reported", True, False),
+        ("events", "no related events were reported", False, True),
+        ("events", "event collection failed", True, True),
+        ("events.kri-workload.timestamp", "not reported", True, True),
+    ],
+)
+def test_event_evidence_policy_distinguishes_empty_from_missing_or_invalid(
+    tmp_path: Path,
+    field: str,
+    reason: str,
+    event_set_is_empty: bool,
+    blocks: bool,
+) -> None:
+    reference = _saved_reference(tmp_path, EffectivenessRole.BASELINE, 1)
+    experiment = ExperimentRecord.model_validate_json(
+        Path(reference.experiment_path).read_text()
+    )
+    source = observation(observation_id=f"obs-event-evidence-{str(blocks).lower()}")
+    events = (
+        ()
+        if event_set_is_empty
+        else (
+            KubernetesEvent(
+                event_type="Normal",
+                reason="Started",
+                message="Container started",
+                involved_kind="Pod",
+                involved_name="kri-workload-abc",
+                timestamp=source.workload_snapshot.observed_at,
+            ),
+        )
+    )
+    workload_snapshot = source.workload_snapshot.model_copy(
+        update={
+            "events": events,
+            "missing_data": (
+                MissingData(source="kubernetes", field=field, reason=reason),
+            ),
+        }
+    )
+    snapshot = ObservationBuilder(clock=lambda: source.created_at).build(
+        workload_snapshot,
+        source.raw_metrics_snapshot,
+        source.observation_id,
+    )
+
+    measurement = _measurement(reference, experiment, snapshot)
+
+    assert bool(measurement.limitations) is blocks
+    assert (reason in measurement.limitations) is blocks
+
+
+def test_new_effectiveness_reports_use_policy_1_1(tmp_path: Path) -> None:
+    report = evaluate_effectiveness(
+        plan(),
+        (),
+        report_id="policy-version-report",
+        clock=lambda: NOW,
+    )
+
+    assert report.policy_version == "1.1"
 
 
 def test_report_rejects_naive_clock(tmp_path: Path) -> None:

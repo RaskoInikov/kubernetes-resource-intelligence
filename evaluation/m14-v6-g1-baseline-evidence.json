@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "m14_g1_baseline_evidence",
+  "status": "g1_complete_g2_required",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "execution_scope_file_sha256": "043c0ab6b37f410c6dd58344df1a590333df0c5121a613e8546d5a5721481eb8",
+  "g1_approval_file_sha256": "cd247e3997eb1b35ed37fdf251c892ef7e8501ba5be7f8b693d8f1c2ef3b51ed",
+  "collection_started_at": "2026-11-14T11:22:02Z",
+  "checked_at": "2026-11-14T11:23:26Z",
+  "sources": {
+    "kubernetes": "GET-only API queries through context kind-kube-optimizer",
+    "prometheus": "GET-only API queries through the Kubernetes service proxy to kri-monitoring/kri-prometheus"
+  },
+  "workload": {
+    "cluster": "kind-kube-optimizer",
+    "namespace": "payments",
+    "deployment": "kri-workload",
+    "deployment_uid": "3360fb27-d522-4b1d-9774-aa9e359e301a",
+    "deployment_resource_version": "1533611",
+    "generation": 5,
+    "observed_generation": 5,
+    "desired_replicas": 2,
+    "ready_replicas": 2,
+    "resources": {
+      "cpu_request": "90m",
+      "cpu_limit": "140m",
+      "memory_request": "109Mi",
+      "memory_limit": "192Mi"
+    },
+    "image": "kri-workload:local",
+    "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91",
+    "service_uid": "eeb2f7fd-f6a2-4aea-93c4-4c2fc9cbe6b7",
+    "service_resource_version": "1195039",
+    "service_selector": "app.kubernetes.io/name=kri-workload",
+    "service_port": 8080,
+    "pods": [
+      {
+        "name": "kri-workload-698f67d7f6-9wrhk",
+        "uid": "0dcd7f27-75d8-4dd0-a9dd-689e4c22a739",
+        "resource_version": "1533498",
+        "phase": "Running",
+        "ready": true,
+        "container_ready": true,
+        "restart_count": 0,
+        "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91"
+      },
+      {
+        "name": "kri-workload-698f67d7f6-ktwpv",
+        "uid": "e404ad36-24fc-4d84-b792-e8cbaa30bb52",
+        "resource_version": "1533546",
+        "phase": "Running",
+        "ready": true,
+        "container_ready": true,
+        "restart_count": 0,
+        "image_identity": "docker.io/library/import-2026-10-31@sha256:ad6d70e96f19ec8472b41f2e135139da33c36fb1f22a83d23ce019f682807d91"
+      }
+    ]
+  },
+  "cluster_health": {
+    "node": "kube-optimizer-control-plane",
+    "node_ready": true,
+    "node_pressures": [],
+    "namespace_events_collection_complete": true,
+    "retained_namespace_event_count": 0,
+    "v6_job_count": 0,
+    "unrelated_retained_jobs": [
+      "checkout-after-load",
+      "checkout-baseline-load",
+      "checkout-repeat-a1",
+      "checkout-repeat-a2",
+      "checkout-repeat-a3",
+      "checkout-repeat-b1",
+      "checkout-repeat-b2",
+      "checkout-repeat-b3"
+    ],
+    "co_tenants": {
+      "payments/checkout": "3/3 Ready",
+      "kri-monitoring/kri-prometheus": "1/1 Ready",
+      "kic-monitoring/prometheus": "1/1 Ready",
+      "kic-monitoring/kube-state-metrics": "1/1 Ready"
+    }
+  },
+  "prometheus": {
+    "namespace": "kri-monitoring",
+    "deployment": "kri-prometheus",
+    "deployment_uid": "df8ac41f-3113-4010-98e3-276d31aa8a9a",
+    "deployment_resource_version": "1154524",
+    "ready_replicas": 1,
+    "desired_replicas": 1,
+    "pod": "kri-prometheus-7576fb4984-htfcs",
+    "pod_uid": "035a06a4-a9f4-4288-ad50-c6c6f723faf8",
+    "pod_ready": true,
+    "application_targets_healthy": 2,
+    "cadvisor_target_healthy": true,
+    "prometheus_target_healthy": true,
+    "target_errors": [],
+    "metric_families": [
+      {"family": "container_cpu_usage_seconds_total", "series_count": 2, "finite_sample_count": 2},
+      {"family": "container_cpu_cfs_periods_total", "series_count": 2, "finite_sample_count": 2},
+      {"family": "container_cpu_cfs_throttled_periods_total", "series_count": 2, "finite_sample_count": 2},
+      {"family": "container_cpu_cfs_throttled_seconds_total", "series_count": 2, "finite_sample_count": 2},
+      {"family": "container_memory_working_set_bytes", "series_count": 2, "finite_sample_count": 2},
+      {"family": "kri_http_requests_total", "series_count": 2, "finite_sample_count": 2},
+      {"family": "kri_http_request_errors_total", "series_count": 0, "finite_sample_count": 0},
+      {"family": "kri_http_request_duration_seconds_bucket", "series_count": 22, "finite_sample_count": 22},
+      {"family": "kri_http_request_duration_seconds_sum", "series_count": 2, "finite_sample_count": 2},
+      {"family": "kri_http_request_duration_seconds_count", "series_count": 2, "finite_sample_count": 2}
+    ]
+  },
+  "mandatory_blockers": [
+    {
+      "code": "required_metric_missing",
+      "family": "kri_http_request_errors_total",
+      "reason": "Prometheus returned no current series for the exact baseline Pods. Missing evidence is not replaced with zero."
+    },
+    {
+      "code": "restart_snapshot_not_approved",
+      "reason": "The captured Pod restart counts are awaiting separate G2 approval and are not an ApprovedPodRestartSnapshot."
+    }
+  ],
+  "next_action": "Stop before G2 and G3. Request explicit G2 approval binding the restart-capture file digest before creating an approved restart snapshot or sending any metric-initialization request."
+}

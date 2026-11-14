@@ -395,12 +395,79 @@ transport failures and timeouts cannot disappear behind a successful Job.
 Either source missing makes the measurement incomplete and therefore
 inconclusive; it is never replaced with zero.
 
-Policy 1.0 yields `effective`, `ineffective`, `harmful`, or `inconclusive`.
+Policy 1.1 yields `effective`, `ineffective`, `harmful`, or `inconclusive`.
 Every required objective must pass for `effective`; a regression guardrail makes
 a sufficient result `harmful`; otherwise a sufficient result is `ineffective`.
 Missing/incomparable evidence, nonterminal lifecycle, insufficient repetitions,
 or digest/identity/configuration mismatch forces `inconclusive`. Rollback and
 cleanup verification remain separate fields and cannot improve the outcome.
+
+Policy 1.1 distinguishes a successfully collected empty Kubernetes event set
+from missing event evidence. New M3 snapshots retain `events: []` without a
+missing-data entry when the Events GET succeeds and no related Deployment/Pod
+event exists. For immutable legacy observations whose event set is empty, the
+exact warning
+`source_missing_data/kubernetes/events/no related events were reported` is the
+equivalent nonblocking empty-set representation. Event transport failure,
+malformed or timestampless related events, and every other quality issue remain
+limitations; missing or invalid required metric, lifecycle, identity,
+configuration, or interval evidence remains blocking. Policy-1.0 reports remain
+valid immutable contracts and are never reclassified in place.
+
+### M14ExecutionGateEvidence and Decision
+
+Execution-gate evidence/decision schemas 1.1 and 1.2 bind one prospective trial
+to the exact M14 plan and record a fresh UTC evidence interval, observed workload
+identity and configuration, Pod readiness/restarts, target image identity, node
+pressure, resolved load-image identity, rendered load-Job digest and plan-match
+results, monitoring/target health, usable counts for every required metric
+family, co-tenant identity, Kubernetes events, and digest references for all
+prior trials. An event cursor is established by the post-approval preflight.
+Optional rollout and prior measurement intervals must be ordered and contained
+between that cursor and the gate check.
+
+Schema 1.2 adds optional `rollout_stabilization` evidence with ordered start and
+end checkpoints. Each checkpoint records its UTC observation time, unique Pod
+names/UIDs with readiness and cumulative restart counts, node readiness and
+pressures, Prometheus readiness, healthy application-target count, and cAdvisor
+health. Checkpoints must follow rollout completion, precede gate collection,
+not overlap the recorded prior measurement window, and span at least 60 seconds
+to recover a warning. A completed baseline measurement may therefore precede
+the candidate rollout and stabilization period. Schema 1.1 rejects this field
+and preserves its original semantics for immutable V5 evidence.
+
+The exact digest-approved plan must include `m14-gate-schema-1.2` as one of its
+`stop_conditions` before schema-1.2 recovery can apply. A schema-1.2 evidence
+artifact evaluated against a plan without that marker stops with
+`execution_policy_not_approved`; the gate cannot weaken an older approval by
+changing only the evidence schema.
+
+Baseline-role evidence requires a separate positive restart snapshot approval
+bound to the exact plan ID/digest. The snapshot records capture/approval times,
+approver, approval scope, and a unique nonempty set of Pod names, UIDs, and
+cumulative restart counts. It must be captured and approved after plan approval
+and no later than the gate's event cursor. A baseline gate requires the observed
+Pod set and counts to equal that snapshot: an increase is a restart stop, while
+a decrease or identity change is evidence of replacement/reset and also stops.
+Candidate-role evidence does not reuse the baseline snapshot; every candidate
+Pod must report a known restart count of zero at every pre-trial gate.
+
+The deterministic decision is `pass` only when approval matches, the expected
+trial sequence is complete, all evidence is fresh and complete, the workload
+matches the role's exact configuration, and no declared stop condition is
+present. Every event after the cursor is retained and classified as `rollout`,
+`measurement_window`, or `inter_trial`. Under schema 1.2, only a current
+candidate Pod's rollout-phase `Warning/Unhealthy` event whose message starts
+with `Readiness probe failed:` may appear in `recovered_rollout_warnings`, and
+only when both stabilization checkpoints contain the exact current Pod set,
+all Pods remain Ready with unchanged zero restart counts, all targets are
+healthy, and the node remains Ready without pressure for at least 60 seconds.
+All liveness or other warning reasons, unknown Pods, insufficient stabilization,
+and every measurement-window or inter-trial warning stop. Schema 1.1 continues
+to stop on every warning. Missing or unclassifiable timestamps stop rather than
+being treated as no event. The decision records the source-evidence digest,
+recovered rollout warnings, and issues and does not authorize or perform a
+Kubernetes mutation.
 
 ### ArtifactCatalog and LineageGraph
 

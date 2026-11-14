@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.2",
+  "plan_id": "m14-kri-workload-cpu-limit-20261114-v6",
+  "plan_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96",
+  "evidence_id": "m14-v6-g3-gate-a1",
+  "evidence_sha256": "553eedab32668a8e3315d4c72d6a063b0c603a417c23038a20122255e87075d1",
+  "trial_id": "m14v6-base-1-20261114",
+  "role": "baseline",
+  "repetition": 1,
+  "checked_at": "2026-11-14T14:17:14.076000Z",
+  "decision": "pass",
+  "scoped_events": [],
+  "recovered_rollout_warnings": [],
+  "issues": []
+}

@@ -426,6 +426,15 @@ unfinished backend responsibility.
   identity-matched observations. The evaluator verifies source digests,
   timestamps, comparable windows, sample sufficiency, workload stability, and
   declared confounders before calculating an effect.
+- A successfully collected empty related-event set is valid negative evidence;
+  an Events collection failure or malformed/timestampless required event
+  evidence remains incomplete and blocks effectiveness evaluation.
+- A rollout readiness warning may be recovered only under a digest-approved
+  plan containing the exact schema-1.2 policy marker, with two explicit
+  post-rollout checkpoints at least 60 seconds apart proving
+  exact Pod identity, Ready state, unchanged zero candidate restarts, healthy
+  targets, and a Ready pressure-free node. Measurement-window/inter-trial
+  warnings, liveness warnings, and incomplete stabilization always stop.
 - Effectiveness reports compare throughput, p95 latency, throttling, CPU,
   memory, error rate, readiness/restarts, and target attainment with absolute
   and relative differences, trial variability, data-quality limitations, and

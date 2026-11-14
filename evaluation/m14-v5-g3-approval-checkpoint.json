@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0",
+  "status": "awaiting_g3_approval",
+  "prepared_at": "2026-11-13T10:55:46Z",
+  "plan_id": "m14-kri-workload-cpu-limit-20261113-v5",
+  "plan_sha256": "e7a49222afa3e2fa2c43d91aade273cf20e914818f4239ba9b2a7c31c9df13d1",
+  "plan_envelope_file_sha256": "4bc76c42b7614cc33a8f455358c0e8e5975594b2cea221ac117525bbb0b09086",
+  "plan_bound_evidence": {
+    "g1_approval_file_sha256": "c190ba4853e39a79de519d3646991684a8a2ce9058b0b0e140b3fad512875984",
+    "restart_capture_file_sha256": "9c5db97cf4b037988eaa07e903dbaafb0d05e6460b35aae6a7abdb5de5e7ada1",
+    "approved_restart_snapshot_file_sha256": "0d1afab768f30d9feabda8ca99a859b21c79b3aa725219af51a064278f6c67d5",
+    "g2_initialization_record_file_sha256": "a2ccbc712b991cafc169d94f69052b075bb9d617c928bd99f7ebe635b136a263",
+    "g2_live_evidence_file_sha256": "e48174ceb5965a80e5b927bd1b167dd891a14608c58a61f481cb56a7fb5e0935",
+    "g2_live_evidence_canonical_sha256": "7397135f9acd2e01f0d116efc48279ae51a2a68f6455ef9e8afc4b32b33a74bc",
+    "g2_pass_decision_file_sha256": "fe372b11d4911f6b8e1ecc61777968b82c6d9c416c2c001168b89c4142108b17",
+    "negative_replays_file_sha256": "f2856bdfd8d7a5ab23f86d1c68c5a6b7fe415c1495f2b7c789905876e1ff2107"
+  },
+  "fresh_readiness": {
+    "collection_started_at": "2026-11-13T10:55:36Z",
+    "checked_at": "2026-11-13T10:55:46Z",
+    "deployment_uid": "3360fb27-d522-4b1d-9774-aa9e359e301a",
+    "deployment_resource_version": "1402782",
+    "deployment_generation": 3,
+    "ready_replicas": 2,
+    "baseline_resources": "90m/140m/109Mi/192Mi",
+    "approved_pod_restart_counts": [2, 2],
+    "required_metric_families_present": 10,
+    "healthy_application_targets": 2,
+    "cadvisor_target_healthy": true,
+    "node_ready_without_pressure": true,
+    "retained_events": 0,
+    "plan_owned_jobs": 0,
+    "future_artifacts_present": false
+  },
+  "load_image": {
+    "tag": "kri-workload:schema12-timeout-20261109",
+    "pull_policy": "Never",
+    "local_image_id": "sha256:7a608b497c785452d65fbf9ebd06183d4da29cf6237120fd56de57b489a4733b",
+    "runtime_image_identity": "docker.io/library/import-2026-11-09@sha256:3980b56b915b631157ca6bf8df8ae6c77f503fc77eb7881c25ef402e3325eba8"
+  },
+  "trials": [
+    {
+      "order": 1,
+      "role": "baseline",
+      "repetition": 1,
+      "experiment_id": "m14v5-base-1-20261113",
+      "job_name": "kri-load-m14v5-base-1-20261113",
+      "observation_id": "obs-m14v5-base-1-20261113",
+      "cpu_limit": "140m",
+      "job_spec_sha256": "102f259527e545db2cd31fa4e650ea0e8e7a309e234ee0c0cc63570d6286561c"
+    },
+    {
+      "order": 2,
+      "role": "baseline",
+      "repetition": 2,
+      "experiment_id": "m14v5-base-2-20261113",
+      "job_name": "kri-load-m14v5-base-2-20261113",
+      "observation_id": "obs-m14v5-base-2-20261113",
+      "cpu_limit": "140m",
+      "job_spec_sha256": "125e62c866e28509658d3f01c55a80edb35e21507895131bdc5c0811d357ec17"
+    },
+    {
+      "order": 3,
+      "role": "candidate",
+      "repetition": 1,
+      "experiment_id": "m14v5-cand-1-20261113",
+      "job_name": "kri-load-m14v5-cand-1-20261113",
+      "observation_id": "obs-m14v5-cand-1-20261113",
+      "cpu_limit": "220m",
+      "job_spec_sha256": "50298bf280e1f0677a60a1b7f643082a40606475101d711787ff4d70bcd57db5"
+    },
+    {
+      "order": 4,
+      "role": "candidate",
+      "repetition": 2,
+      "experiment_id": "m14v5-cand-2-20261113",
+      "job_name": "kri-load-m14v5-cand-2-20261113",
+      "observation_id": "obs-m14v5-cand-2-20261113",
+      "cpu_limit": "220m",
+      "job_spec_sha256": "d5c2542146dc7bab1b4fe54add70d0ddef9d5d068d1b76c2cdc8535078113e35"
+    }
+  ],
+  "load_controls": {
+    "workload_mode": "mixed",
+    "concurrency": 4,
+    "request_rate": 20.0,
+    "duration_seconds": 120,
+    "active_deadline_seconds": 180,
+    "backoff_limit": 0,
+    "sequential_only": true
+  },
+  "authorized_if_approved": [
+    "Create each of the four named Jobs in order only after its fresh schema-1.1 gate passes; Kubernetes may create exactly one owned Pod per Job.",
+    "After two valid baseline trials, change only the application CPU limit from 140m to 220m through the scoped workload controller; the Deployment controller may replace the two application Pods and manage its ReplicaSets.",
+    "After the candidate rollout is stable, capture the two exact candidate Pod identities, require restart count zero, and send exactly one invalid /work initialization request to each candidate Pod outside measurement windows; no retry is authorized.",
+    "After B2, or immediately after any post-rollout stop, change only the application CPU limit from 220m back to 140m; the Deployment controller may replace only the candidate Pods and manage its ReplicaSets.",
+    "After each terminal record and observation are immutable, delete only that named Job; Kubernetes may garbage-collect only its owned Pod.",
+    "Persist the four experiment records, four observations, gate decisions, trial manifest, rollback and cleanup evidence, and final effectiveness report locally."
+  ],
+  "prohibited": [
+    "Any operation before a fresh gate pass for the next trial.",
+    "Any fifth Job, overlapping trial, retry, extra initialization request, image build/pull/load/retag, or change to load controls.",
+    "Any change other than CPU limit 140m to 220m and the mandatory rollback to 140m; no request, memory, replica, image, Service, monitoring, namespace, ConfigMap, Secret, or co-tenant mutation.",
+    "Continuing after any mandatory stop, repairing evidence, replacing missing values with zero, or reusing an invalid trial.",
+    "Deleting the application Deployment or Service, or deleting a Job before its terminal evidence is retained."
+  ],
+  "approval_artifact_created": false,
+  "experiments_started": false
+}
