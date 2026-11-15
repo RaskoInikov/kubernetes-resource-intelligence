@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import AnyHttpUrl, Field, StringConstraints
+from pydantic import AnyHttpUrl, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 NonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     llm_seed: int = Field(default=42, ge=0, le=2_147_483_647)
     llm_context_tokens: int = Field(default=8192, ge=1024, le=131_072)
     llm_max_output_tokens: int = Field(default=2048, ge=128, le=16_384)
+    operation_max_workers: int = Field(default=2, ge=1, le=16)
+    operation_max_pending: int = Field(default=32, ge=1, le=1000)
+
+    @model_validator(mode="after")
+    def pending_capacity_covers_workers(self) -> "Settings":
+        if self.operation_max_pending < self.operation_max_workers:
+            raise ValueError("operation pending capacity must cover every worker")
+        return self
 
 
 @lru_cache(maxsize=1)

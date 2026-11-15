@@ -54,6 +54,8 @@ def test_load_settings_from_environment(monkeypatch: pytest.MonkeyPatch) -> None
     assert settings.llm_seed == 42
     assert settings.llm_context_tokens == 8192
     assert settings.llm_max_output_tokens == 2048
+    assert settings.operation_max_workers == 2
+    assert settings.operation_max_pending == 32
     assert load_settings() is settings
 
 
@@ -101,6 +103,8 @@ def test_missing_settings_are_rejected() -> None:
         ("KRI_LLM_TEMPERATURE", "3"),
         ("KRI_LLM_CONTEXT_TOKENS", "100"),
         ("KRI_LLM_MAX_OUTPUT_TOKENS", "10"),
+        ("KRI_OPERATION_MAX_WORKERS", "0"),
+        ("KRI_OPERATION_MAX_PENDING", "0"),
     ],
 )
 def test_invalid_settings_are_rejected(
@@ -113,4 +117,16 @@ def test_invalid_settings_are_rejected(
     monkeypatch.setenv(field, value)
 
     with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_operation_pending_capacity_cannot_be_smaller_than_workers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name, valid_value in ENVIRONMENT.items():
+        monkeypatch.setenv(name, valid_value)
+    monkeypatch.setenv("KRI_OPERATION_MAX_WORKERS", "4")
+    monkeypatch.setenv("KRI_OPERATION_MAX_PENDING", "3")
+
+    with pytest.raises(ValidationError, match="cover every worker"):
         Settings(_env_file=None)

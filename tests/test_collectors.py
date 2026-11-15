@@ -406,6 +406,7 @@ def test_kubectl_reader_rejects_empty_scope(context: str, namespace: str) -> Non
     "failure",
     [
         subprocess.CalledProcessError(1, ["kubectl"], stderr="denied"),
+        subprocess.TimeoutExpired(["kubectl"], 5),
         OSError("missing"),
     ],
 )
@@ -418,6 +419,11 @@ def test_kubectl_reader_wraps_command_failures(
     monkeypatch.setattr(subprocess, "run", fail)
     with pytest.raises(CollectorError):
         KubectlReader("kind-test", "payments").get("events")
+
+
+def test_kubectl_reader_rejects_nonpositive_timeout() -> None:
+    with pytest.raises(ValueError, match="timeout"):
+        KubectlReader("kind-test", "payments", timeout_seconds=0)
 
 
 def test_kubectl_reader_rejects_invalid_json_and_non_object(

@@ -364,19 +364,44 @@ or M8 results, recalculate metrics, invoke an LLM, apply recommendations, or
 create namespaces. Production construction validates all settings before
 creating external clients; tests inject service doubles and remain offline.
 
-In M16 the same versioned boundary extends to M12–M15 and becomes the complete
-backend workflow. Persisted operation resources coordinate long-running local
-inference, paired evaluation, and controlled experiments with bounded
-concurrency, progress, cancellation where safe, restart reconciliation,
-idempotency, and terminal result references. Operation state never substitutes
-for the immutable artifact owned by a component.
+The M16 workflow integration extends the same versioned boundary to M12–M15.
+The API loads exact M9 and M12 artifacts from their owning stores, delegates
+generation/validation to the M12 runner, delegates paired scoring to the M13
+evaluator, delegates retained-trial classification to the M14 evaluator, and
+persists each returned artifact through its owning immutable store. A
+refreshable M15 facade supplies catalog filtering, digest-checked inspection,
+and bounded lineage traversal without becoming another source of truth.
 
-Dependency readiness distinguishes Kubernetes, Prometheus, Qdrant, Ollama and
-the configured Qwen3 model, artifact stores, and index state. Artifact discovery
-and lineage APIs are bounded and paginated. Kubernetes mutation remains limited
-to explicit workload/experiment routes and approved M14 plans; inference,
-retrieval, validation, history, and evaluation routes cannot apply a resource
-change.
+The original synchronous workflow routes remain compatible. M16 additionally
+provides a filesystem-backed operation manager for long-running inference,
+paired quality evaluation, and effectiveness evaluation. Each mutable operation
+record contains the validated request payload needed for queued-work recovery,
+its canonical digest, lifecycle timestamps, progress, cancellation/deadline
+state, and at most one terminal artifact reference. A bounded thread pool is
+the only executor; no broker, database, or new service is introduced. Mutable
+operation files live in a separate state root and are not scanned into the M15
+immutable artifact catalog.
+
+Operation transitions are atomically replaced under an in-process lock.
+Idempotency keys bind to operation type and request digest. Queued operations
+resume after restart; an interrupted running operation is reconciled against
+its owning immutable result store and succeeds only when that exact artifact is
+present and valid. Otherwise it becomes explicitly failed (or cancelled when a
+prior cancellation was recorded) and is never silently rerun. Queued work and
+cooperative stage boundaries can be cancelled or timed out; once a component
+has produced evidence, the artifact is persisted and referenced rather than
+discarded. Operation state never substitutes for an immutable component-owned
+artifact.
+
+Process health remains separate from dependency readiness. Read-only readiness
+probes report Kubernetes, Prometheus, Qdrant, configured Qwen3 model, artifact
+roots, and knowledge-index availability independently. One failed mandatory
+probe makes readiness fail without mutating or repairing the dependency.
+
+Artifact discovery and lineage APIs are bounded and paginated. Kubernetes
+mutation remains limited to the pre-existing explicit workload/experiment
+routes; inference, retrieval, validation, history, quality evaluation, and
+effectiveness evaluation routes cannot apply a resource change.
 
 M17 supplies the acceptance harness rather than another production component.
 It verifies the complete backend against offline fixtures and, separately,

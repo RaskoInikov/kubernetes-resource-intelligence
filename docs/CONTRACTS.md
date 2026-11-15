@@ -534,6 +534,65 @@ conflicts use 409, and external Kubernetes/Prometheus/Qdrant failures use 502.
 No endpoint converts absent samples to zero or a recommendation into an applied
 resource change.
 
+## M16 Workflow HTTP Requests
+
+- `POST /api/v1/inference-runs` accepts an exact stored M9 package ID, a fresh
+  run ID, explicit RAG mode, and complete inference options. The M12 runner
+  performs generation and independent validation; the API persists and returns
+  its accepted, rejected, or failed artifact without repairing model output.
+- `GET /api/v1/inference-runs/{id}`, `/summary`, and `/validation` expose the
+  immutable run, its bounded summary, and its validation report. A failed run
+  with no validation result returns a structured 422 instead of implying that
+  validation passed.
+- `POST /api/v1/quality-evaluations` accepts one integrity-checked M13 dataset
+  envelope, evidence class, and environment. The API derives the fixed paired
+  run IDs, loads every M9/M12 input from its owning store, invokes the M13
+  evaluator, and immutably persists the report. `GET` retrieves it by ID.
+- `POST /api/v1/effectiveness-reports` accepts matching M14 plan, approval, and
+  trial-manifest contracts plus explicit rollback/cleanup verification states.
+  The existing read-only evaluator verifies retained paths and digests; the API
+  persists its report immutably. It does not execute a trial or mutate a
+  workload. `GET` retrieves the report by ID.
+- `GET /api/v1/artifacts/catalog`, `/api/v1/artifacts`, `/entry`, and `/content`
+  expose the M15 catalog, bounded stable filters/pagination, exact entries, and
+  digest-checked JSON inspection. `GET /api/v1/lineage` and
+  `/api/v1/lineage/traverse` expose the validated graph and a bounded ancestor
+  or descendant closure.
+
+M16 writes only component-owned local artifacts. It adds no Kubernetes client
+or mutation route. Missing immutable artifacts return 404, duplicate immutable
+IDs return 409, invalid source linkage or evaluation input returns 422, and
+catalog drift returns 409.
+
+### M16 Durable Operations and Readiness
+
+- `POST /api/v1/operations/inference`, `/quality-evaluation`, and
+  `/effectiveness-evaluation` accept a safe operation ID, idempotency key,
+  bounded timeout, and the unchanged owning workflow request. They return HTTP
+  202 with a schema-1.0 `BackendOperation`.
+- `GET /api/v1/operations/{id}` and the bounded paginated operation list expose
+  queued/running/terminal state. `POST /api/v1/operations/{id}/cancel` records a
+  cancellation request; queued work cancels immediately and running work stops
+  only at a safe cooperative boundary.
+- An operation records type, status, UTC lifecycle timestamps, progress,
+  request SHA-256, timeout/deadline, optional cancellation timestamp, and
+  exactly one terminal result reference or structured failure. Result
+  references identify the owning artifact type, ID, and canonical digest.
+- Operation files retain the validated request payload for recovery inside a
+  digest-validating envelope. The public operation contract does not make that
+  payload an alternative source of truth for produced artifacts.
+- Reusing an idempotency key with the same operation type and request digest
+  returns the original operation. Reuse with different input is HTTP 409.
+  Capacity exhaustion is HTTP 429. Missing operations are HTTP 404.
+- On restart, queued work is resubmitted. Running work is never blindly rerun:
+  the manager verifies the expected immutable result and marks success only if
+  it exists and validates; otherwise it records interruption failure or a
+  previously requested cancellation.
+- `GET /readyz` returns dependency checks for Kubernetes, Prometheus, Qdrant,
+  the configured Ollama/Qwen3 model, artifact stores, and knowledge index. Each
+  check is read-only and independently actionable. Any mandatory failure makes
+  the response HTTP 503; `/healthz` remains process liveness.
+
 ## Invariants
 
 - Store timestamps in UTC.

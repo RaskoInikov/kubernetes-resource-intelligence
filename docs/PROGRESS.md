@@ -1,11 +1,50 @@
 # Project Progress
 
 ## Current milestone
-M15 — Experiment history, artifact discovery, and data lineage (offline
-implementation complete; retained historical gaps remain explicit and M14
-effectiveness acceptance remains pending)
+M16 — Complete FastAPI backend workflow integration (offline implementation
+complete; real dependency readiness remains opt-in and unverified)
 
 ## Completed
+- M16 now includes schema-1.0 filesystem-backed operations for inference,
+  paired quality evaluation, and recommendation-effectiveness evaluation. The
+  existing synchronous APIs remain unchanged; additive HTTP 202 submission,
+  status/list, and cancellation routes expose queued, running, succeeded,
+  failed, cancelled, and timed-out states with UTC timestamps, bounded
+  progress, request digests, structured failures, and exact immutable result
+  references.
+- Operation records use atomic, fsynced replacement in a separate bounded state
+  root with safe IDs, file-count/size limits, symlink rejection, digest-checked
+  request payloads, stable pagination, and idempotency-key binding. A bounded
+  thread pool and pending limit enforce capacity. Queued and cooperative-stage
+  cancellation/timeouts retain explicit terminal states; results already
+  produced by an owning component are persisted rather than discarded.
+- Startup recovery resubmits only work that was durably queued. Interrupted
+  running work is never blindly rerun: exact owning stores are checked first,
+  a valid existing result is reconciled to success, and absent/invalid results
+  become explicit interruption or validation failures. Recovery and revision
+  counts remain inspectable.
+- `/readyz` independently probes Kubernetes, Prometheus, Qdrant, the configured
+  Qwen3 model/digest, local artifact/state roots, and the knowledge index using
+  read-only calls. It returns every check and HTTP 503 when any dependency is
+  unavailable; `/healthz` remains process-only liveness. Offline tests cover
+  readiness failure without contacting real services.
+- The FastAPI service now composes the existing M12 inference/independent
+  validation runner, M13 paired quality evaluator, M14 read-only effectiveness
+  evaluator, and M15 catalog/lineage component without reimplementing their
+  rules. New versioned routes create and retrieve immutable inference, quality,
+  and effectiveness artifacts; expose validation reports and bounded run
+  summaries; and provide filtered catalog pages, digest-checked inspection,
+  complete lineage graphs, and bounded ancestor/descendant traversal.
+- M16 production construction wires the existing owning stores and configured
+  Qwen3 client. Exact M9 packages and M12 paired runs are loaded from their
+  stores, M14 plan/approval/manifest identities are contract-checked, and all
+  outputs are persisted atomically with duplicate IDs rejected. Structured
+  errors distinguish missing, conflicting, invalid, and drifted artifacts.
+  The new routes add no Kubernetes client or mutation path; offline API tests
+  prove inference, quality, and effectiveness creation leave the injected
+  workload, Kubernetes collector, and Prometheus collector untouched. All 447
+  offline tests, repository Ruff formatting/lint, strict mypy for 20 source
+  files, and `git diff --check` pass; no Kubernetes access or experiment ran.
 - M15 adds schema-1.0 read-only catalog, entry, parent-reference, page, lineage
   edge, and graph contracts plus an in-memory filesystem implementation. It
   recognizes experiments, observations, analyses, operational RAG evidence,
@@ -1177,19 +1216,21 @@ effectiveness acceptance remains pending)
   No Kubernetes access, application traffic, mutation, or experiment occurred.
 
 ## Next
-Proceed to M16 complete FastAPI orchestration over the immutable owning stores
-and read-only M15 catalog/lineage component. The separate policy-1.1 V6 report
-remains `ineffective`, so M15 completion does not imply M14 effectiveness
-acceptance. Never overwrite either V6 report or its source artifacts. M14–M17
-must complete before M18 begins.
+Proceed to M17 reproducible backend acceptance and contract freeze. The
+separate policy-1.1 V6 report remains `ineffective`; API and operation
+availability do not imply M14 effectiveness acceptance. Never overwrite either
+V6 report or its source artifacts. M17 must complete before M18 begins.
 
 ## Known limitations
 - The cluster Metrics API was unavailable during M1 verification; load evidence
   used application process CPU and network receive counters instead.
 - The verified workload image remains cached on the disposable kind node.
-- M16–M18 are planned but not implemented. M10 and M11 are loopback-only
-  development tools and do not provide production authentication,
-  authorization, TLS, or deployment packaging.
+- M16 is offline-complete, but its real dependency-readiness probes have not
+  been exercised in this change. M10, M11, and the M16 routes remain
+  loopback-oriented development interfaces and do not provide production
+  authentication, authorization, TLS, or deployment packaging. Operation
+  cancellation is cooperative at safe component boundaries; it does not kill a
+  thread while an owning component is persisting evidence.
 - M14 real-cluster acceptance remains incomplete. V6 validly executed all four
   trials and observed 31.91% higher mean throughput. Its immutable policy-1.0
   report remains `inconclusive`; a policy-1.1 offline replay correctly accepts

@@ -3,14 +3,21 @@
 import hashlib
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import PurePosixPath
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    field_validator,
+    model_validator,
+)
 
 SCHEMA_VERSION: Literal["1.0"] = "1.0"
 CPU_PATTERN = re.compile(r"^(?P<value>(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+))(?P<unit>m?)$")
@@ -1952,6 +1959,23 @@ class LLMQualityEvaluationEnvelope(ContractModel):
         return self
 
 
+class QualityEvaluationRequest(ContractModel):
+    """Evaluate retained M12 pairs against one exact reviewed M13 dataset."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    evaluation_id: str
+    dataset: LLMQualityDatasetEnvelope
+    evidence_class: Literal["offline-recorded", "fresh-real"]
+    environment: dict[str, str]
+
+    @field_validator("evaluation_id")
+    @classmethod
+    def quality_request_id_is_safe(cls, value: str) -> str:
+        if OBSERVATION_ID_PATTERN.fullmatch(value) is None:
+            raise ValueError("quality evaluation ID must be a lowercase DNS label")
+        return value
+
+
 class MetricsRangeRequest(ContractModel):
     """Bounded raw Prometheus interval requested through M10."""
 
@@ -2041,6 +2065,23 @@ class LLMInputCreateRequest(ContractModel):
     def optional_package_id_is_safe(cls, value: str | None) -> str | None:
         if value is not None and OBSERVATION_ID_PATTERN.fullmatch(value) is None:
             raise ValueError("package ID must be a lowercase DNS label")
+        return value
+
+
+class InferenceCreateRequest(ContractModel):
+    """Run and persist M12 from one exact stored M9 input artifact."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    package_id: str
+    run_id: str
+    rag_mode: RAGMode
+    options: InferenceOptions = InferenceOptions()
+
+    @field_validator("package_id", "run_id")
+    @classmethod
+    def inference_request_ids_are_safe(cls, value: str) -> str:
+        if OBSERVATION_ID_PATTERN.fullmatch(value) is None:
+            raise ValueError("inference request IDs must be lowercase DNS labels")
         return value
 
 
@@ -2580,6 +2621,36 @@ class RecommendationEffectivenessReportEnvelope(ContractModel):
         return self
 
 
+class EffectivenessEvaluationRequest(ContractModel):
+    """Evaluate and persist M14 from exact caller-supplied immutable contracts."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    plan: EffectivenessPlanEnvelope
+    approval: EffectivenessApproval
+    trials: EffectivenessTrialManifest
+    report_id: str
+    rollback_status: VerificationStatus = VerificationStatus.NOT_VERIFIED
+    cleanup_status: VerificationStatus = VerificationStatus.NOT_VERIFIED
+
+    @field_validator("report_id")
+    @classmethod
+    def effectiveness_report_id_is_safe(cls, value: str) -> str:
+        if OBSERVATION_ID_PATTERN.fullmatch(value) is None:
+            raise ValueError("effectiveness report ID must be a lowercase DNS label")
+        return value
+
+    @model_validator(mode="after")
+    def effectiveness_sources_match(self) -> "EffectivenessEvaluationRequest":
+        if (
+            self.trials.plan_id != self.plan.plan.plan_id
+            or self.trials.plan_sha256 != self.plan.plan_sha256
+            or self.approval.plan_id != self.plan.plan.plan_id
+            or self.approval.plan_sha256 != self.plan.plan_sha256
+        ):
+            raise ValueError("effectiveness request sources do not match the plan")
+        return self
+
+
 class ArtifactType(StrEnum):
     """Owning contract represented by one M15 catalog entry."""
 
@@ -2815,3 +2886,272 @@ class ArtifactPage(ContractModel):
     entries: tuple[ArtifactEntry, ...]
     total_count: int = Field(ge=0)
     next_cursor: str | None = Field(default=None, pattern=r"^[0-9]+$")
+
+
+class ArtifactInspection(ContractModel):
+    """Digest-checked bounded JSON inspection of one catalog entry."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    entry: ArtifactEntry
+    content: JsonValue
+
+
+class LineageTraversal(ContractModel):
+    """Bounded deterministic lineage closure returned by M16."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    start_key: str
+    direction: Literal["ancestors", "descendants"]
+    node_keys: tuple[str, ...]
+
+
+class OperationType(StrEnum):
+    """Long-running component workflow managed by M16."""
+
+    INFERENCE = "inference"
+    QUALITY_EVALUATION = "quality_evaluation"
+    EFFECTIVENESS_EVALUATION = "effectiveness_evaluation"
+
+
+class OperationStatus(StrEnum):
+    """Durable lifecycle state of one M16 operation."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    TIMED_OUT = "timed_out"
+
+
+class OperationProgress(ContractModel):
+    """Bounded progress that never substitutes for a component artifact."""
+
+    completed: int = Field(ge=0)
+    total: int = Field(ge=1)
+    message: str = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def completed_does_not_exceed_total(self) -> "OperationProgress":
+        if self.completed > self.total:
+            raise ValueError("operation progress cannot exceed its total")
+        return self
+
+
+class OperationResultReference(ContractModel):
+    """Exact immutable artifact produced by a successful operation."""
+
+    artifact_type: ArtifactType
+    artifact_id: str
+    artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @field_validator("artifact_id")
+    @classmethod
+    def operation_artifact_id_is_safe(cls, value: str) -> str:
+        if OBSERVATION_ID_PATTERN.fullmatch(value) is None:
+            raise ValueError("operation artifact ID must be a lowercase DNS label")
+        return value
+
+
+class OperationFailure(ContractModel):
+    """Structured terminal reason without an implied successful result."""
+
+    code: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    message: str = Field(min_length=1, max_length=1000)
+
+
+class BackendOperation(ContractModel):
+    """Public durable state for one M16 long-running workflow."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    operation_id: str
+    idempotency_key: str
+    operation_type: OperationType
+    status: OperationStatus
+    created_at: datetime
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    deadline_at: datetime
+    timeout_seconds: int = Field(ge=1, le=3600)
+    cancel_requested_at: datetime | None = None
+    progress: OperationProgress
+    request_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    result: OperationResultReference | None = None
+    failure: OperationFailure | None = None
+    revision: int = Field(ge=1)
+    recovery_count: int = Field(default=0, ge=0)
+
+    @field_validator("operation_id", "idempotency_key")
+    @classmethod
+    def operation_ids_are_safe(cls, value: str) -> str:
+        if OBSERVATION_ID_PATTERN.fullmatch(value) is None:
+            raise ValueError("operation IDs must be lowercase DNS labels")
+        return value
+
+    @field_validator(
+        "created_at", "started_at", "ended_at", "deadline_at", "cancel_requested_at"
+    )
+    @classmethod
+    def operation_timestamps_are_utc(cls, value: datetime | None) -> datetime | None:
+        if value is not None:
+            if value.tzinfo is None:
+                raise ValueError("operation timestamps must include a timezone")
+            return value.astimezone(UTC)
+        return None
+
+    @model_validator(mode="after")
+    def operation_lifecycle_is_consistent(self) -> "BackendOperation":
+        terminal = {
+            OperationStatus.SUCCEEDED,
+            OperationStatus.FAILED,
+            OperationStatus.CANCELLED,
+            OperationStatus.TIMED_OUT,
+        }
+        if self.deadline_at != self.created_at + timedelta(
+            seconds=self.timeout_seconds
+        ):
+            raise ValueError("operation deadline must match its timeout")
+        if self.started_at is not None and self.started_at < self.created_at:
+            raise ValueError("operation cannot start before creation")
+        if self.ended_at is not None and self.ended_at < (
+            self.started_at or self.created_at
+        ):
+            raise ValueError("operation cannot end before it starts")
+        if self.cancel_requested_at is not None and (
+            self.cancel_requested_at < self.created_at
+            or (self.ended_at is not None and self.cancel_requested_at > self.ended_at)
+        ):
+            raise ValueError("operation cancellation timestamp is out of bounds")
+        if (self.status in terminal) != (self.ended_at is not None):
+            raise ValueError("only terminal operations require an end timestamp")
+        if self.status is OperationStatus.QUEUED and self.started_at is not None:
+            raise ValueError("queued operation cannot have a start timestamp")
+        if self.status is OperationStatus.RUNNING and self.started_at is None:
+            raise ValueError("running operation requires a start timestamp")
+        if self.status is OperationStatus.SUCCEEDED:
+            if self.result is None or self.failure is not None:
+                raise ValueError("successful operation requires only a result")
+            if self.progress.completed != self.progress.total:
+                raise ValueError("successful operation progress must be complete")
+        elif self.status in {OperationStatus.FAILED, OperationStatus.TIMED_OUT}:
+            if self.failure is None or self.result is not None:
+                raise ValueError("failed operation requires only a failure")
+        elif self.result is not None or self.failure is not None:
+            raise ValueError("non-result operation cannot contain terminal evidence")
+        return self
+
+
+class OperationEnvelope(ContractModel):
+    """Digest-validating filesystem representation used for recovery."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    operation_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    request_payload: JsonValue
+    operation: BackendOperation
+
+    @model_validator(mode="after")
+    def operation_and_request_digests_match(self) -> "OperationEnvelope":
+        if not isinstance(self.request_payload, dict):
+            raise ValueError("operation request payload must be an object")
+        operation_digest = hashlib.sha256(
+            json.dumps(
+                self.operation.model_dump(mode="json"),
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
+        request_digest = hashlib.sha256(
+            json.dumps(
+                self.request_payload, sort_keys=True, separators=(",", ":")
+            ).encode()
+        ).hexdigest()
+        if operation_digest != self.operation_sha256:
+            raise ValueError("operation digest does not match")
+        if request_digest != self.operation.request_sha256:
+            raise ValueError("operation request digest does not match")
+        return self
+
+
+class OperationSubmitBase(ContractModel):
+    """Common durable execution controls supplied by an API caller."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    operation_id: str
+    idempotency_key: str
+    timeout_seconds: int = Field(default=300, ge=1, le=3600)
+
+    @field_validator("operation_id", "idempotency_key")
+    @classmethod
+    def operation_submit_ids_are_safe(cls, value: str) -> str:
+        if OBSERVATION_ID_PATTERN.fullmatch(value) is None:
+            raise ValueError("operation IDs must be lowercase DNS labels")
+        return value
+
+
+class InferenceOperationRequest(OperationSubmitBase):
+    """Submit one existing M12 request for durable execution."""
+
+    input: InferenceCreateRequest
+
+
+class QualityEvaluationOperationRequest(OperationSubmitBase):
+    """Submit one existing M13 request for durable execution."""
+
+    input: QualityEvaluationRequest
+
+
+class EffectivenessEvaluationOperationRequest(OperationSubmitBase):
+    """Submit one existing M14 request for durable execution."""
+
+    input: EffectivenessEvaluationRequest
+
+
+class OperationPage(ContractModel):
+    """Bounded stable page of durable operations."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    operations: tuple[BackendOperation, ...]
+    total_count: int = Field(ge=0)
+    next_cursor: str | None = Field(default=None, pattern=r"^[0-9]+$")
+
+
+class DependencyStatus(StrEnum):
+    """One independently reported readiness result."""
+
+    READY = "ready"
+    NOT_READY = "not_ready"
+
+
+class DependencyCheck(ContractModel):
+    """Bounded read-only readiness result for one named dependency."""
+
+    name: str = Field(pattern=r"^[a-z][a-z0-9_-]*$")
+    status: DependencyStatus
+    checked_at: datetime
+    message: str = Field(min_length=1, max_length=500)
+
+    @field_validator("checked_at")
+    @classmethod
+    def readiness_timestamp_is_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            raise ValueError("readiness timestamp must include a timezone")
+        return value.astimezone(UTC)
+
+
+class ApiReadinessResponse(ContractModel):
+    """Aggregate dependency readiness, distinct from process health."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    status: DependencyStatus
+    checks: tuple[DependencyCheck, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def readiness_matches_checks(self) -> "ApiReadinessResponse":
+        expected = (
+            DependencyStatus.READY
+            if all(item.status is DependencyStatus.READY for item in self.checks)
+            else DependencyStatus.NOT_READY
+        )
+        if self.status is not expected:
+            raise ValueError("aggregate readiness does not match dependency checks")
+        return self

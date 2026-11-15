@@ -54,11 +54,16 @@ class KubectlReader:
 
     _RESOURCES = frozenset({"deployment", "pods", "events"})
 
-    def __init__(self, context: str, namespace: str) -> None:
+    def __init__(
+        self, context: str, namespace: str, *, timeout_seconds: float = 30
+    ) -> None:
         if not context.strip() or not namespace.strip():
             raise ValueError("Kubernetes context and namespace cannot be empty")
+        if timeout_seconds <= 0:
+            raise ValueError("Kubernetes read timeout must be positive")
         self.context = context
         self.namespace = namespace
+        self.timeout_seconds = timeout_seconds
 
     def get(
         self,
@@ -89,9 +94,15 @@ class KubectlReader:
                 text=True,
                 capture_output=True,
                 check=True,
+                timeout=self.timeout_seconds,
             )
             value: object = json.loads(result.stdout)
-        except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
+        except (
+            OSError,
+            subprocess.CalledProcessError,
+            subprocess.TimeoutExpired,
+            json.JSONDecodeError,
+        ) as error:
             detail = getattr(error, "stderr", None) or str(error)
             raise CollectorError(str(detail).strip()) from error
         if not isinstance(value, dict):

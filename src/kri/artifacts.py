@@ -991,3 +991,82 @@ def traverse_lineage(
             found.add(related)
             pending.append((related, depth + 1))
     return tuple(sorted(found))
+
+
+class ArtifactHistory:
+    """Refreshable in-memory M15 snapshot used by the M16 HTTP boundary."""
+
+    def __init__(
+        self,
+        roots: Mapping[str, Path],
+        *,
+        catalog_id: str = "api-artifact-history",
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self.roots = dict(roots)
+        self.catalog_id = catalog_id
+        self.builder = ArtifactCatalogBuilder(self.roots, clock=clock)
+        self._catalog: ArtifactCatalog
+        self._graph: LineageGraph
+        self.refresh()
+
+    def refresh(self) -> None:
+        catalog = self.builder.build(self.catalog_id)
+        self._catalog = catalog
+        self._graph = build_lineage_graph(catalog)
+
+    def catalog(self) -> ArtifactCatalog:
+        return self._catalog
+
+    def graph(self) -> LineageGraph:
+        return self._graph
+
+    def list(
+        self,
+        *,
+        artifact_type: ArtifactType | None = None,
+        validation_status: ArtifactValidationStatus | None = None,
+        status: str | None = None,
+        experiment_id: str | None = None,
+        observation_id: str | None = None,
+        analysis_id: str | None = None,
+        plan_id: str | None = None,
+        page_size: int = 50,
+        cursor: str | None = None,
+    ) -> ArtifactPage:
+        return list_artifacts(
+            self._catalog,
+            artifact_type=artifact_type,
+            validation_status=validation_status,
+            status=status,
+            experiment_id=experiment_id,
+            observation_id=observation_id,
+            analysis_id=analysis_id,
+            plan_id=plan_id,
+            page_size=page_size,
+            cursor=cursor,
+        )
+
+    def get(self, artifact_key: str) -> ArtifactEntry:
+        return get_artifact(self._catalog, artifact_key)
+
+    def inspect(self, artifact_key: str) -> tuple[ArtifactEntry, object]:
+        entry = self.get(artifact_key)
+        content = inspect_artifact(self._catalog, self.roots, artifact_key)
+        return entry, json.loads(content)
+
+    def traverse(
+        self,
+        artifact_key: str,
+        *,
+        direction: str = "ancestors",
+        max_depth: int = 20,
+        max_nodes: int = 500,
+    ) -> tuple[str, ...]:
+        return traverse_lineage(
+            self._graph,
+            artifact_key,
+            direction=direction,
+            max_depth=max_depth,
+            max_nodes=max_nodes,
+        )

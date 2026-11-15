@@ -4,17 +4,21 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import fmean, pstdev
 from typing import cast
+from uuid import uuid4
 
 from pydantic import BaseModel
 
 from kri.analysis import DeterministicAnalyzer
 from kri.contracts import (
+    OBSERVATION_ID_PATTERN,
     AnalysisReport,
     EffectDirection,
     EffectivenessApproval,
@@ -34,6 +38,7 @@ from kri.contracts import (
     ObservationSnapshot,
     QualityIssue,
     RecommendationEffectivenessReport,
+    RecommendationEffectivenessReportEnvelope,
     ResourceMutation,
     VerificationStatus,
     WorkloadConfiguration,
@@ -42,6 +47,89 @@ from kri.observations import ObservationStore, ObservationStoreError
 
 EFFECTIVENESS_POLICY_VERSION = "1.1"
 LEGACY_EMPTY_EVENT_SET_REASON = "no related events were reported"
+
+
+class EffectivenessReportStoreError(RuntimeError):
+    """An immutable M14 effectiveness report could not be stored or loaded."""
+
+
+class EffectivenessReportStore:
+    """Atomic immutable storage for M14 report envelopes."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+
+    def _path(self, report_id: str) -> Path:
+        if OBSERVATION_ID_PATTERN.fullmatch(report_id) is None:
+            raise EffectivenessReportStoreError("invalid effectiveness report ID")
+        return self.directory / f"{report_id}.json"
+
+    def save(self, report: RecommendationEffectivenessReport) -> Path:
+        envelope = RecommendationEffectivenessReportEnvelope(
+            report_sha256=canonical_digest(report), report=report
+        )
+        path = self._path(report.report_id)
+        temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            temporary.write_text(
+                envelope.model_dump_json(indent=2) + "\n", encoding="utf-8"
+            )
+            os.link(temporary, path)
+            temporary.unlink()
+        except FileExistsError as error:
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
+            raise EffectivenessReportStoreError(
+                f"effectiveness report already exists: {report.report_id}"
+            ) from error
+        except OSError as error:
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
+            raise EffectivenessReportStoreError(str(error)) from error
+        return path
+
+    def load_envelope(
+        self, report_id: str
+    ) -> RecommendationEffectivenessReportEnvelope:
+        try:
+            return RecommendationEffectivenessReportEnvelope.model_validate_json(
+                self._path(report_id).read_text(encoding="utf-8")
+            )
+        except FileNotFoundError as error:
+            raise EffectivenessReportStoreError(
+                f"effectiveness report does not exist: {report_id}"
+            ) from error
+        except (OSError, ValueError) as error:
+            raise EffectivenessReportStoreError(
+                f"invalid effectiveness report: {error}"
+            ) from error
+
+    def load(self, report_id: str) -> RecommendationEffectivenessReport:
+        return self.load_envelope(report_id).report
+
+
+class ReadOnlyEffectivenessEvaluator:
+    """Injectable object adapter over the deterministic M14 evaluator."""
+
+    def evaluate(
+        self,
+        plan: EffectivenessPlan,
+        references: Sequence[EffectivenessTrialReference],
+        *,
+        report_id: str,
+        approval: EffectivenessApproval,
+        rollback_status: VerificationStatus,
+        cleanup_status: VerificationStatus,
+    ) -> RecommendationEffectivenessReport:
+        return evaluate_effectiveness(
+            plan,
+            references,
+            report_id=report_id,
+            approval=approval,
+            rollback_status=rollback_status,
+            cleanup_status=cleanup_status,
+        )
 
 
 def canonical_digest(value: object) -> str:
