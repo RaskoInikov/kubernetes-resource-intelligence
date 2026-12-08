@@ -1,0 +1,701 @@
+{
+  "schema_version": "1.0",
+  "manifest_sha256": "8bd7a05c971b5add2c26a9e36dd6863d1c9bfd7387405697a662849e43fd4ab2",
+  "manifest": {
+    "schema_version": "1.0",
+    "manifest_version": "1.0.0",
+    "manifest_id": "m17-backend-compatibility-v1",
+    "created_at": "2026-11-15T14:00:00Z",
+    "openapi": {
+      "openapi_version": "3.1.0",
+      "api_version": "1.0.0",
+      "document_sha256": "d0f3828144207cf2a28f3185837df7f7c3af5ddf3fa509c61ef020e66b538bc8",
+      "operations": [
+        {
+          "path": "/api/v1/analyses",
+          "method": "POST",
+          "operation_id": "create_analysis_api_v1_analyses_post"
+        },
+        {
+          "path": "/api/v1/artifacts",
+          "method": "GET",
+          "operation_id": "list_artifact_entries_api_v1_artifacts_get"
+        },
+        {
+          "path": "/api/v1/artifacts/catalog",
+          "method": "GET",
+          "operation_id": "get_artifact_catalog_api_v1_artifacts_catalog_get"
+        },
+        {
+          "path": "/api/v1/artifacts/content",
+          "method": "GET",
+          "operation_id": "inspect_artifact_content_api_v1_artifacts_content_get"
+        },
+        {
+          "path": "/api/v1/artifacts/entry",
+          "method": "GET",
+          "operation_id": "get_artifact_entry_api_v1_artifacts_entry_get"
+        },
+        {
+          "path": "/api/v1/effectiveness-reports",
+          "method": "POST",
+          "operation_id": "create_effectiveness_report_api_v1_effectiveness_reports_post"
+        },
+        {
+          "path": "/api/v1/effectiveness-reports/{report_id}",
+          "method": "GET",
+          "operation_id": "get_effectiveness_report_api_v1_effectiveness_reports__report_id__get"
+        },
+        {
+          "path": "/api/v1/inference-runs",
+          "method": "POST",
+          "operation_id": "create_inference_run_api_v1_inference_runs_post"
+        },
+        {
+          "path": "/api/v1/inference-runs/{run_id}",
+          "method": "GET",
+          "operation_id": "get_inference_run_api_v1_inference_runs__run_id__get"
+        },
+        {
+          "path": "/api/v1/inference-runs/{run_id}/summary",
+          "method": "GET",
+          "operation_id": "inspect_inference_run_api_v1_inference_runs__run_id__summary_get"
+        },
+        {
+          "path": "/api/v1/inference-runs/{run_id}/validation",
+          "method": "GET",
+          "operation_id": "inspect_inference_validation_api_v1_inference_runs__run_id__validation_get"
+        },
+        {
+          "path": "/api/v1/lineage",
+          "method": "GET",
+          "operation_id": "get_lineage_graph_api_v1_lineage_get"
+        },
+        {
+          "path": "/api/v1/lineage/traverse",
+          "method": "GET",
+          "operation_id": "traverse_artifact_lineage_api_v1_lineage_traverse_get"
+        },
+        {
+          "path": "/api/v1/llm-inputs",
+          "method": "POST",
+          "operation_id": "create_llm_input_api_v1_llm_inputs_post"
+        },
+        {
+          "path": "/api/v1/llm-inputs/{package_id}",
+          "method": "GET",
+          "operation_id": "get_llm_input_api_v1_llm_inputs__package_id__get"
+        },
+        {
+          "path": "/api/v1/llm-inputs/{package_id}/summary",
+          "method": "GET",
+          "operation_id": "inspect_llm_input_api_v1_llm_inputs__package_id__summary_get"
+        },
+        {
+          "path": "/api/v1/load-experiments",
+          "method": "POST",
+          "operation_id": "start_load_api_v1_load_experiments_post"
+        },
+        {
+          "path": "/api/v1/load-experiments/{experiment_id}",
+          "method": "GET",
+          "operation_id": "load_status_api_v1_load_experiments__experiment_id__get"
+        },
+        {
+          "path": "/api/v1/load-experiments/{experiment_id}/stop",
+          "method": "POST",
+          "operation_id": "stop_load_api_v1_load_experiments__experiment_id__stop_post"
+        },
+        {
+          "path": "/api/v1/metrics/query",
+          "method": "POST",
+          "operation_id": "live_metrics_api_v1_metrics_query_post"
+        },
+        {
+          "path": "/api/v1/observations",
+          "method": "POST",
+          "operation_id": "create_observation_api_v1_observations_post"
+        },
+        {
+          "path": "/api/v1/observations/{observation_id}",
+          "method": "GET",
+          "operation_id": "get_observation_api_v1_observations__observation_id__get"
+        },
+        {
+          "path": "/api/v1/observations/{observation_id}/summary",
+          "method": "GET",
+          "operation_id": "inspect_observation_api_v1_observations__observation_id__summary_get"
+        },
+        {
+          "path": "/api/v1/operations",
+          "method": "GET",
+          "operation_id": "list_operations_api_v1_operations_get"
+        },
+        {
+          "path": "/api/v1/operations/effectiveness-evaluation",
+          "method": "POST",
+          "operation_id": "submit_effectiveness_operation_api_v1_operations_effectiveness_evaluation_post"
+        },
+        {
+          "path": "/api/v1/operations/inference",
+          "method": "POST",
+          "operation_id": "submit_inference_operation_api_v1_operations_inference_post"
+        },
+        {
+          "path": "/api/v1/operations/quality-evaluation",
+          "method": "POST",
+          "operation_id": "submit_quality_operation_api_v1_operations_quality_evaluation_post"
+        },
+        {
+          "path": "/api/v1/operations/{operation_id}",
+          "method": "GET",
+          "operation_id": "get_operation_api_v1_operations__operation_id__get"
+        },
+        {
+          "path": "/api/v1/operations/{operation_id}/cancel",
+          "method": "POST",
+          "operation_id": "cancel_operation_api_v1_operations__operation_id__cancel_post"
+        },
+        {
+          "path": "/api/v1/quality-evaluations",
+          "method": "POST",
+          "operation_id": "create_quality_evaluation_api_v1_quality_evaluations_post"
+        },
+        {
+          "path": "/api/v1/quality-evaluations/{evaluation_id}",
+          "method": "GET",
+          "operation_id": "get_quality_evaluation_api_v1_quality_evaluations__evaluation_id__get"
+        },
+        {
+          "path": "/api/v1/rag/evidence",
+          "method": "POST",
+          "operation_id": "create_evidence_api_v1_rag_evidence_post"
+        },
+        {
+          "path": "/api/v1/workload",
+          "method": "DELETE",
+          "operation_id": "delete_workload_api_v1_workload_delete"
+        },
+        {
+          "path": "/api/v1/workload",
+          "method": "GET",
+          "operation_id": "current_workload_api_v1_workload_get"
+        },
+        {
+          "path": "/api/v1/workload",
+          "method": "PUT",
+          "operation_id": "deploy_workload_api_v1_workload_put"
+        },
+        {
+          "path": "/healthz",
+          "method": "GET",
+          "operation_id": "health_healthz_get"
+        },
+        {
+          "path": "/readyz",
+          "method": "GET",
+          "operation_id": "readiness_readyz_get"
+        }
+      ]
+    },
+    "artifact_contracts": [
+      {
+        "artifact_type": "analysis",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "compatibility_manifest",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "effectiveness_plan",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "effectiveness_report",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "effectiveness_trial_manifest",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "experiment",
+        "schema_versions": [
+          "1.0",
+          "1.1",
+          "1.2"
+        ]
+      },
+      {
+        "artifact_type": "inference",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "llm_input",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "llm_quality_dataset",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "llm_quality_evaluation",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "observation",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "operational_evidence",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "retrieval_dataset",
+        "schema_versions": [
+          "1.0"
+        ]
+      },
+      {
+        "artifact_type": "retrieval_evaluation",
+        "schema_versions": [
+          "1.0"
+        ]
+      }
+    ],
+    "required_artifacts": [
+      {
+        "artifact_key": "evaluation:m13-quality-v1.json",
+        "artifact_type": "llm_quality_dataset",
+        "schema_version": "1.0",
+        "content_sha256": "b771d03e868227e8cda95fef549b0d56e82ed6eaa58972a2ebb5feb7ccb1dcc3"
+      },
+      {
+        "artifact_key": "evaluation:m14-local-cpu-limit-plan-v6.json",
+        "artifact_type": "effectiveness_plan",
+        "schema_version": "1.0",
+        "content_sha256": "a7f95f451c03b0f42748164923d785eecf216fa12e9cca12119795040b7f78b2"
+      },
+      {
+        "artifact_key": "evaluation:m14-local-cpu-limit-report-v6-policy-1-1.json",
+        "artifact_type": "effectiveness_report",
+        "schema_version": "1.0",
+        "content_sha256": "fe256b953da80905530f44e702309356cb8e0dc65114824d58ed1f632de7136c"
+      },
+      {
+        "artifact_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "artifact_type": "effectiveness_trial_manifest",
+        "schema_version": "1.0",
+        "content_sha256": "e99e4a370d8ccf83dba71a0aa80aaa646a5be88aa759176b4515f563919d1960"
+      },
+      {
+        "artifact_key": "results:experiments/m14v6-base-1-20261114.json",
+        "artifact_type": "experiment",
+        "schema_version": "1.2",
+        "content_sha256": "1b06ab872148d690a77446a5cf86d7ab80aeddb35aefeb64e485ce565af8c63b"
+      },
+      {
+        "artifact_key": "results:experiments/m14v6-base-2-20261114.json",
+        "artifact_type": "experiment",
+        "schema_version": "1.2",
+        "content_sha256": "e557beffdf189b2bf92c2fea9b310f723fd2d2480db25f407b02f53a7bcd5eec"
+      },
+      {
+        "artifact_key": "results:experiments/m14v6-cand-1-20261114.json",
+        "artifact_type": "experiment",
+        "schema_version": "1.2",
+        "content_sha256": "17af7a9343de01ca798b319dc630a2532bf4e163026f77e95aaf64b2144379a1"
+      },
+      {
+        "artifact_key": "results:experiments/m14v6-cand-2-20261114.json",
+        "artifact_type": "experiment",
+        "schema_version": "1.2",
+        "content_sha256": "e5dfe9889d7f5e1773c3208635da71ee16a863e2bdd2f27a0daf14d648ef38a0"
+      },
+      {
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261102154751.json",
+        "artifact_type": "llm_input",
+        "schema_version": "1.0",
+        "content_sha256": "1678c67d3623285e005c14291dbbaa46a03c8b99e026567a6b8136782db85328"
+      },
+      {
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261102161957.json",
+        "artifact_type": "llm_input",
+        "schema_version": "1.0",
+        "content_sha256": "dadf4c55c16ae5ecd496ca20c92370ab16398db66047f2b9b34d83d83d16a7cf"
+      },
+      {
+        "artifact_key": "results:m13-evaluation/m13-final-20261105.json",
+        "artifact_type": "llm_quality_evaluation",
+        "schema_version": "1.0",
+        "content_sha256": "640235f42e11da4ed781d1fe00054370d8a1a5037e91e5e086164f708a665c7f"
+      },
+      {
+        "artifact_key": "results:m13-inference/m13-final-20261105-cpu-memory-pressure-a-r1-off.json",
+        "artifact_type": "inference",
+        "schema_version": "1.0",
+        "content_sha256": "6c29422f489a0a23e15d2855c74b3f9e2dd4c1552bfae044a435434ce3210ed0"
+      },
+      {
+        "artifact_key": "results:m13-inference/m13-final-20261105-cpu-memory-pressure-a-r1-on.json",
+        "artifact_type": "inference",
+        "schema_version": "1.0",
+        "content_sha256": "1a7363c252a068b917be2ae57cde9c813ac2ecaeb9270023b96b39b65494f2d6"
+      },
+      {
+        "artifact_key": "results:m13-inference/m13-final-20261105-cpu-memory-pressure-a-r2-off.json",
+        "artifact_type": "inference",
+        "schema_version": "1.0",
+        "content_sha256": "ea1f2567b2a1e3afe7de1f8636ded8bbaa6074ad8858bfbe8dd988cbd7850a71"
+      },
+      {
+        "artifact_key": "results:m13-inference/m13-final-20261105-cpu-memory-pressure-a-r2-on.json",
+        "artifact_type": "inference",
+        "schema_version": "1.0",
+        "content_sha256": "de8414148c013bf822f80702cc79b145b6386ef36ddf38f24d5c77515dc10b66"
+      },
+      {
+        "artifact_key": "results:m13-inference/m13-final-20261105-cpu-pressure-b-r1-off.json",
+        "artifact_type": "inference",
+        "schema_version": "1.0",
+        "content_sha256": "575c946771c211a50f76252f3c3df4660c4bd7416ed74c82f6a2916c14cbb837"
+      },
+      {
+        "artifact_key": "results:m13-inference/m13-final-20261105-cpu-pressure-b-r1-on.json",
+        "artifact_type": "inference",
+        "schema_version": "1.0",
+        "content_sha256": "f6f9a08ad08bb37e4f451b2f067a001a2911cc6b1586cd3f10c448c8aad3e7c9"
+      },
+      {
+        "artifact_key": "results:m13-inference/m13-final-20261105-cpu-pressure-b-r2-off.json",
+        "artifact_type": "inference",
+        "schema_version": "1.0",
+        "content_sha256": "58babc8c0d73b98516940d114a88ab6833450f0c558e6b51fc2445897d75e4f6"
+      },
+      {
+        "artifact_key": "results:m13-inference/m13-final-20261105-cpu-pressure-b-r2-on.json",
+        "artifact_type": "inference",
+        "schema_version": "1.0",
+        "content_sha256": "c7bab351634b9abc6b7c092446cf09a6e07c2abe7add384b997e93404b153aad"
+      },
+      {
+        "artifact_key": "results:observations/obs-m14v6-base-1-20261114.json",
+        "artifact_type": "observation",
+        "schema_version": "1.0",
+        "content_sha256": "64eaaea1584b9aeb66a140ecc2f2ea323a87a3e298a39eb4fada5300cb8df96e"
+      },
+      {
+        "artifact_key": "results:observations/obs-m14v6-base-2-20261114.json",
+        "artifact_type": "observation",
+        "schema_version": "1.0",
+        "content_sha256": "f447e12763e2caf84acb2cc8b477eee937bb3b01e0abe49ec0e292c9d897531c"
+      },
+      {
+        "artifact_key": "results:observations/obs-m14v6-cand-1-20261114.json",
+        "artifact_type": "observation",
+        "schema_version": "1.0",
+        "content_sha256": "9d64e122e49531e5e35118789dc6df462df931d04e17fe652638c54544b75ab8"
+      },
+      {
+        "artifact_key": "results:observations/obs-m14v6-cand-2-20261114.json",
+        "artifact_type": "observation",
+        "schema_version": "1.0",
+        "content_sha256": "92be572596f97ac8ac85079d9db7ba19d694a9731dab5805fa9d55f654bb3b09"
+      }
+    ],
+    "required_lineage": [
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-report-v6-policy-1-1.json",
+        "parent_key": "evaluation:m14-local-cpu-limit-plan-v6.json",
+        "relationship": "reports_plan",
+        "digest_kind": "payload",
+        "expected_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96"
+      },
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "parent_key": "evaluation:m14-local-cpu-limit-plan-v6.json",
+        "relationship": "trials_for_plan",
+        "digest_kind": "payload",
+        "expected_sha256": "88fa622939bf5f0cebdc8bdcb670bf6a1d9bc38078ad3a0b81ba1197b7c3ea96"
+      },
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "parent_key": "results:experiments/m14v6-base-1-20261114.json",
+        "relationship": "trial_experiment",
+        "digest_kind": "content",
+        "expected_sha256": "1b06ab872148d690a77446a5cf86d7ab80aeddb35aefeb64e485ce565af8c63b"
+      },
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "parent_key": "results:experiments/m14v6-base-2-20261114.json",
+        "relationship": "trial_experiment",
+        "digest_kind": "content",
+        "expected_sha256": "e557beffdf189b2bf92c2fea9b310f723fd2d2480db25f407b02f53a7bcd5eec"
+      },
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "parent_key": "results:experiments/m14v6-cand-1-20261114.json",
+        "relationship": "trial_experiment",
+        "digest_kind": "content",
+        "expected_sha256": "17af7a9343de01ca798b319dc630a2532bf4e163026f77e95aaf64b2144379a1"
+      },
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "parent_key": "results:experiments/m14v6-cand-2-20261114.json",
+        "relationship": "trial_experiment",
+        "digest_kind": "content",
+        "expected_sha256": "e5dfe9889d7f5e1773c3208635da71ee16a863e2bdd2f27a0daf14d648ef38a0"
+      },
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "parent_key": "results:observations/obs-m14v6-base-1-20261114.json",
+        "relationship": "trial_observation",
+        "digest_kind": "content",
+        "expected_sha256": "64eaaea1584b9aeb66a140ecc2f2ea323a87a3e298a39eb4fada5300cb8df96e"
+      },
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "parent_key": "results:observations/obs-m14v6-base-2-20261114.json",
+        "relationship": "trial_observation",
+        "digest_kind": "content",
+        "expected_sha256": "f447e12763e2caf84acb2cc8b477eee937bb3b01e0abe49ec0e292c9d897531c"
+      },
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "parent_key": "results:observations/obs-m14v6-cand-1-20261114.json",
+        "relationship": "trial_observation",
+        "digest_kind": "content",
+        "expected_sha256": "9d64e122e49531e5e35118789dc6df462df931d04e17fe652638c54544b75ab8"
+      },
+      {
+        "child_key": "evaluation:m14-local-cpu-limit-trials-v6.json",
+        "parent_key": "results:observations/obs-m14v6-cand-2-20261114.json",
+        "relationship": "trial_observation",
+        "digest_kind": "content",
+        "expected_sha256": "92be572596f97ac8ac85079d9db7ba19d694a9731dab5805fa9d55f654bb3b09"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "evaluation:m13-quality-v1.json",
+        "relationship": "evaluates_dataset",
+        "digest_kind": "payload",
+        "expected_sha256": "c89ac9ea18c62ab6fcb3ec30164290daf560202cddd21976c4e7598e1abb97f1"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:llm-inputs/llm-input-ui-20261102154751.json",
+        "relationship": "evaluates_input",
+        "digest_kind": "payload",
+        "expected_sha256": "471aecac4cf04ff1437fcd5fb9bae520be925983581d0867577c803e94add7a6"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:llm-inputs/llm-input-ui-20261102161957.json",
+        "relationship": "evaluates_input",
+        "digest_kind": "payload",
+        "expected_sha256": "a0dfd6206d797d5cc674bc049447cf5998218ba6f081ff00b440931f22685957"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:m13-inference/m13-final-20261105-cpu-memory-pressure-a-r1-off.json",
+        "relationship": "evaluates_inference",
+        "digest_kind": "payload",
+        "expected_sha256": "0138632abd2fd42e19e6fba6fdca04a441054c7992893bab7c6d3e6451566c01"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:m13-inference/m13-final-20261105-cpu-memory-pressure-a-r1-on.json",
+        "relationship": "evaluates_inference",
+        "digest_kind": "payload",
+        "expected_sha256": "28f0425f75fd9db71bc5dee7aaf56863436ce8d6d5f904d50a38b4df8ab18d0a"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:m13-inference/m13-final-20261105-cpu-memory-pressure-a-r2-off.json",
+        "relationship": "evaluates_inference",
+        "digest_kind": "payload",
+        "expected_sha256": "6bef4eb2fe9a123d1326b7d092d083bf399f84d4e62d1a684b0e44215a3ac6e3"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:m13-inference/m13-final-20261105-cpu-memory-pressure-a-r2-on.json",
+        "relationship": "evaluates_inference",
+        "digest_kind": "payload",
+        "expected_sha256": "4e3c6e3d8d45defc5c0ca1a55451858f935e32f0b9adb67f8b5e6b77db175cf3"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:m13-inference/m13-final-20261105-cpu-pressure-b-r1-off.json",
+        "relationship": "evaluates_inference",
+        "digest_kind": "payload",
+        "expected_sha256": "20e818f4f88047c2ffed04284fe038734420b1f3d5fbb8c04c564a026789f0bf"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:m13-inference/m13-final-20261105-cpu-pressure-b-r1-on.json",
+        "relationship": "evaluates_inference",
+        "digest_kind": "payload",
+        "expected_sha256": "6897fd290065db70ffd953c31271d0a8ba6c166a3c5dff9a381d240f308b4183"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:m13-inference/m13-final-20261105-cpu-pressure-b-r2-off.json",
+        "relationship": "evaluates_inference",
+        "digest_kind": "payload",
+        "expected_sha256": "5b8f7bb38d4750e1e769e2d9a3e57e25156393da1f41275bd954cad3c198145e"
+      },
+      {
+        "child_key": "results:m13-evaluation/m13-final-20261105.json",
+        "parent_key": "results:m13-inference/m13-final-20261105-cpu-pressure-b-r2-on.json",
+        "relationship": "evaluates_inference",
+        "digest_kind": "payload",
+        "expected_sha256": "33366750629ba3663ed4f378cf878547f6358d658822599fb9888fa35bfe8daf"
+      }
+    ],
+    "historical_exceptions": [
+      {
+        "exception_id": "historical_lineage_01",
+        "issue_code": "lineage_missing",
+        "artifact_key": "evaluation:m14-local-cpu-limit-plan-v1.json",
+        "message_sha256": "28c6f6330f37d36b860b32ad144847892ac0f826d8bb87c32d500183c116c8ee",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_02",
+        "issue_code": "lineage_missing",
+        "artifact_key": "evaluation:m14-local-cpu-limit-plan-v2.json",
+        "message_sha256": "28c6f6330f37d36b860b32ad144847892ac0f826d8bb87c32d500183c116c8ee",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_03",
+        "issue_code": "lineage_missing",
+        "artifact_key": "evaluation:m14-local-cpu-limit-plan-v3.json",
+        "message_sha256": "28c6f6330f37d36b860b32ad144847892ac0f826d8bb87c32d500183c116c8ee",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_04",
+        "issue_code": "lineage_missing",
+        "artifact_key": "evaluation:m14-local-cpu-limit-plan-v4.json",
+        "message_sha256": "28c6f6330f37d36b860b32ad144847892ac0f826d8bb87c32d500183c116c8ee",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_05",
+        "issue_code": "lineage_missing",
+        "artifact_key": "evaluation:m14-local-cpu-limit-plan-v5.json",
+        "message_sha256": "28c6f6330f37d36b860b32ad144847892ac0f826d8bb87c32d500183c116c8ee",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_06",
+        "issue_code": "lineage_missing",
+        "artifact_key": "evaluation:m14-local-cpu-limit-plan-v6.json",
+        "message_sha256": "28c6f6330f37d36b860b32ad144847892ac0f826d8bb87c32d500183c116c8ee",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_07",
+        "issue_code": "duplicate_artifact_identity",
+        "artifact_key": "evaluation:m14-local-cpu-limit-trials-v4-audited.json",
+        "message_sha256": "fa176b8d570d450d90211c129ecb9da4b68f9e3cbcc499afe3489cbdce35f69a",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_08",
+        "issue_code": "lineage_missing",
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261101191157.json",
+        "message_sha256": "1da08cad2178555d10160cd1eed2d5843e91f6510a58c8916a314228f8313ecd",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_09",
+        "issue_code": "lineage_missing",
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261101191157.json",
+        "message_sha256": "d1729495ccc27bcd07d10b95c3d8a471034a3f61134653dc05ccc51fdf4ead40",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_10",
+        "issue_code": "lineage_missing",
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261102151015.json",
+        "message_sha256": "217765b324faed48b35aef0d50254a35e7eb5b0e1c2b843869a980b7ef3a9565",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_11",
+        "issue_code": "lineage_missing",
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261102151015.json",
+        "message_sha256": "30b0310292569f12c5d1a235dff473cce698716449f07403140c98ed6180dbac",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_12",
+        "issue_code": "lineage_missing",
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261102154751.json",
+        "message_sha256": "4d7c9a95d7b8bc12b909439748b5717bbbab462deb8e3c6927212a698c8fa45a",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_13",
+        "issue_code": "lineage_missing",
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261102154751.json",
+        "message_sha256": "39c1aaf246cfe235b593629f6f7b182ce5e38476fb96dedff8764ce60a5b260e",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_14",
+        "issue_code": "lineage_missing",
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261102161957.json",
+        "message_sha256": "57146c12012c7b15aaf8739fb4b1b17b9c11e3ac504d9beacc2f077028857b57",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      },
+      {
+        "exception_id": "historical_lineage_15",
+        "issue_code": "lineage_missing",
+        "artifact_key": "results:llm-inputs/llm-input-ui-20261102161957.json",
+        "message_sha256": "716e3fcfd6ae2b3c0787427de5089628658cfd0e8d1d7e3e65e4418cd3b5aba0",
+        "rationale": "Retained pre-M17 evidence lacks this parent or duplicates this historical identity; the artifact remains inspectable and is outside the required accepted lineage.",
+        "nonblocking": true
+      }
+    ]
+  }
+}

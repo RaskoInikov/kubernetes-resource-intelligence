@@ -1,12 +1,20 @@
 import type {
   AnalysisReport,
+  ApiReadinessResponse,
+  ArtifactInspection,
+  ArtifactPage,
+  BackendOperation,
   ExperimentRecord,
   LLMInputPackage,
   LLMInputSummary,
+  LineageGraph,
+  LineageTraversal,
   LoadConfiguration,
   ObservationSnapshot,
   ObservationSummary,
   OperationalEvidencePackage,
+  OperationPage,
+  OperationType,
   RawMetricsSnapshot,
   WorkloadConfiguration,
   WorkloadSnapshot,
@@ -33,6 +41,7 @@ export interface MetricsRange {
 
 export interface PipelineApi {
   health(): Promise<{ status: "ok"; api_version: "v1" }>;
+  readiness(): Promise<ApiReadinessResponse>;
   deployWorkload(configuration: WorkloadConfiguration): Promise<void>;
   deleteWorkload(): Promise<void>;
   getWorkload(): Promise<WorkloadSnapshot>;
@@ -59,9 +68,24 @@ export interface PipelineApi {
   ): Promise<LLMInputPackage>;
   getLLMInput(packageId: string): Promise<LLMInputPackage>;
   getLLMInputSummary(packageId: string): Promise<LLMInputSummary>;
+  submitOperation(operationType: OperationType, operationId: string, input: Record<string, unknown>, timeoutSeconds: number): Promise<BackendOperation>;
+  listOperations(): Promise<OperationPage>;
+  getOperation(operationId: string): Promise<BackendOperation>;
+  cancelOperation(operationId: string): Promise<BackendOperation>;
+  listArtifacts(artifactType?: string): Promise<ArtifactPage>;
+  inspectArtifact(artifactKey: string): Promise<ArtifactInspection>;
+  getLineage(): Promise<LineageGraph>;
+  traverseLineage(artifactKey: string, direction: "ancestors" | "descendants"): Promise<LineageTraversal>;
 }
 
-const defaultBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+declare global {
+  interface Window {
+    __KRI_CONFIG__?: { apiBaseUrl?: string };
+  }
+}
+
+const defaultBaseUrl = window.__KRI_CONFIG__?.apiBaseUrl ?? (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+const mutationApproval = { "X-KRI-Mutation-Approval": "approved" };
 
 async function request<T>(
   operation: string,
@@ -109,19 +133,22 @@ const json = (value: unknown): string => JSON.stringify(value);
 
 export const api: PipelineApi = {
   health: () => request("Connect to FastAPI", "/healthz"),
+  readiness: () => request("Check dependencies", "/readyz"),
   async deployWorkload(configuration) {
     await request("Deploy workload", "/api/v1/workload", {
       method: "PUT",
       body: json(configuration),
+      headers: mutationApproval,
     });
   },
   async deleteWorkload() {
-    await request("Delete workload", "/api/v1/workload", { method: "DELETE" });
+    await request("Delete workload", "/api/v1/workload", { method: "DELETE", headers: mutationApproval });
   },
   getWorkload: () => request("Refresh workload", "/api/v1/workload"),
   startLoad: (workload, load, experimentId) =>
     request("Start load", "/api/v1/load-experiments", {
       method: "POST",
+      headers: mutationApproval,
       body: json({
         workload,
         load,
@@ -133,6 +160,7 @@ export const api: PipelineApi = {
   stopLoad: (experimentId) =>
     request("Stop load", `/api/v1/load-experiments/${experimentId}/stop`, {
       method: "POST",
+      headers: mutationApproval,
     }),
   queryMetrics: (range) =>
     request("Query metrics", "/api/v1/metrics/query", {
@@ -180,4 +208,23 @@ export const api: PipelineApi = {
     request("Load LLM input", `/api/v1/llm-inputs/${packageId}`),
   getLLMInputSummary: (packageId) =>
     request("Inspect LLM input", `/api/v1/llm-inputs/${packageId}/summary`),
+  submitOperation: (operationType, operationId, input, timeoutSeconds) =>
+    request("Submit durable operation", `/api/v1/operations/${operationType.replaceAll("_", "-")}`, {
+      method: "POST",
+      body: json({ operation_id: operationId, idempotency_key: operationId, timeout_seconds: timeoutSeconds, input }),
+    }),
+  listOperations: () => request("List durable operations", "/api/v1/operations?page_size=50"),
+  getOperation: (operationId) => request("Recover durable operation", `/api/v1/operations/${encodeURIComponent(operationId)}`),
+  cancelOperation: (operationId) => request("Cancel durable operation", `/api/v1/operations/${encodeURIComponent(operationId)}/cancel`, { method: "POST" }),
+  listArtifacts: (artifactType) => {
+    const query = new URLSearchParams({ page_size: "50" });
+    if (artifactType) query.set("artifact_type", artifactType);
+    return request("List artifacts", `/api/v1/artifacts?${query}`);
+  },
+  inspectArtifact: (artifactKey) => request("Inspect artifact", `/api/v1/artifacts/content?artifact_key=${encodeURIComponent(artifactKey)}`),
+  getLineage: () => request("Load lineage", "/api/v1/lineage"),
+  traverseLineage: (artifactKey, direction) => {
+    const query = new URLSearchParams({ artifact_key: artifactKey, direction, max_depth: "20", max_nodes: "200" });
+    return request("Traverse lineage", `/api/v1/lineage/traverse?${query}`);
+  },
 };

@@ -1,0 +1,170 @@
+{
+  "acceptance_id": "m18-browser-acceptance-20261201-v2",
+  "artifact_file_sha256": {
+    ".kri-state/operations/m18-browser-effectiveness-20261201-v2.json": "cd1714405c4196ae08b217bb2137bc24ac049a138a7a42b5aec47dcc2ddc7279",
+    "results/analyses/m18-browser-analysis-20261201-v2.json": "c36b7ea219bc957fda83e3af61b56076b0e3f8de216c29dc78e04b9389653874",
+    "results/effectiveness/m18-browser-effectiveness-report-20261201-v2.json": "9503c73ce09d95a0f9e8bc0b87672747f9ddb7829d29c239ea80372c413ff47e",
+    "results/experiments/m18-browser-load-20261201-v2.json": "d7056710a77e84a239e9c97d6e6d322ae0460d68098343a9bde49b76e44704d7",
+    "results/llm-inputs/m18-browser-llm-input-20261201-v2.json": "1bd7fca95f7433d883327affbe6bc0e928f349dfa4b1dab2e61c0cbf664a4ac2",
+    "results/observations/m18-browser-observation-20261201-v2.json": "1107801b85e5eb8b7ea8403003e361b39f1fafc1c0daddce9efda432c6216419",
+    "results/operational-evidence/m18-browser-analysis-20261201-v2.json": "173c81f448df42d950cbcdcdbc1056ba4a787050bf0e1740ce86e23dc3419590"
+  },
+  "authorization_scope": {
+    "concurrency": 4,
+    "duration_seconds": 60,
+    "experiment_id": "m18-browser-load-20261201-v2",
+    "local_image_id": "sha256:7a608b497c785452d65fbf9ebd06183d4da29cf6237120fd56de57b489a4733b",
+    "mode": "mixed",
+    "namespace": "payments",
+    "request_rate": 10,
+    "runtime_image_id": "docker.io/library/import-2026-11-09@sha256:3980b56b915b631157ca6bf8df8ae6c77f503fc77eb7881c25ef402e3325eba8",
+    "workload_image": "kri-workload:m18-summary-20261130"
+  },
+  "browser": {
+    "browserName": "firefox",
+    "browserVersion": "158.0",
+    "moz:buildID": "20261013210526",
+    "moz:headless": true,
+    "moz:platformVersion": "6.12.108-1-MANJARO",
+    "platformName": "linux",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:158.0) Gecko/20100101 Firefox/158.0"
+  },
+  "build": {
+    "config_sha256": "13d871f2abe7a4efb3ca02e87c33e59740429fc69a15fb3c9297dec784ec37c9",
+    "css_sha256": "0aa82673981fe711b35f42ee81f57de71397c562f57e07e3c7c2f7856f6b5d6d",
+    "index_sha256": "fae7983c0f9080909bd07ffc23a691829d1dcd03643df7c7205b5e09871d3b45",
+    "javascript_sha256": "8eb32bd020852ce0b6b14d8cb26f651a4c951efa9c204236c7b4d0e111921d4d"
+  },
+  "checks": [
+    {
+      "name": "readiness",
+      "ready_checks": 6,
+      "result": "passed"
+    },
+    {
+      "name": "workload_read",
+      "ready": "2/2",
+      "result": "passed"
+    },
+    {
+      "lifecycle_state": "succeeded",
+      "load_summary": {
+        "execution_failure_reason": null,
+        "execution_status": "completed",
+        "exit_code": 0,
+        "request_failures": 0,
+        "request_timeouts": 1,
+        "requests_completed": 597,
+        "requests_started": 597,
+        "requests_succeeded": 596,
+        "schema_version": "1.1",
+        "stuck_workers": 0
+      },
+      "name": "bounded_load",
+      "result": "passed"
+    },
+    {
+      "name": "metrics",
+      "result": "passed",
+      "source_series": 66
+    },
+    {
+      "issues": 1,
+      "name": "observation",
+      "quality": "degraded",
+      "result": "passed",
+      "samples": 2744,
+      "series": 66
+    },
+    {
+      "conditions": 3,
+      "name": "analysis",
+      "recommendations": 1,
+      "result": "passed",
+      "statistics": 25,
+      "sufficiency": "partial"
+    },
+    {
+      "name": "rag",
+      "queries": 1,
+      "result": "passed"
+    },
+    {
+      "name": "llm_input",
+      "package_sha256": "c0c76d98e2cac6c5543a3f6cb8e1e17582051fbedb57bd9a5e43108398f7dbef",
+      "result": "passed"
+    },
+    {
+      "artifact_sha256": "e205965fa4f439752abf8016c820997b22d9b0871b5ab21fc3ea8fe61ea68c64",
+      "name": "durable_operation",
+      "result": "passed",
+      "status": "succeeded"
+    },
+    {
+      "artifact_type": "llm_input",
+      "file_sha256": "1bd7fca95f7433d883327affbe6bc0e928f349dfa4b1dab2e61c0cbf664a4ac2",
+      "name": "artifact_history",
+      "result": "passed",
+      "validation_status": "valid"
+    },
+    {
+      "ancestor_nodes": 4,
+      "artifacts": 132,
+      "links": 136,
+      "name": "lineage",
+      "result": "passed",
+      "retained_historical_issues": 17,
+      "v2_issues": 0,
+      "v2_valid_edges": 6
+    },
+    {
+      "deployment_preserved": true,
+      "job_absent": true,
+      "name": "cleanup",
+      "owned_processes_stopped": true,
+      "ports_free": [
+        4173,
+        6334,
+        8000,
+        9090,
+        9222
+      ],
+      "result": "passed",
+      "service_preserved": true
+    }
+  ],
+  "completed_at": "2026-12-01T07:39:51.660409+00:00",
+  "identities": {
+    "analysis_id": "m18-browser-analysis-20261201-v2",
+    "effectiveness_report_id": "m18-browser-effectiveness-report-20261201-v2",
+    "experiment_id": "m18-browser-load-20261201-v2",
+    "observation_id": "m18-browser-observation-20261201-v2",
+    "operation_id": "m18-browser-effectiveness-20261201-v2",
+    "package_id": "m18-browser-llm-input-20261201-v2"
+  },
+  "kubernetes": {
+    "deployment_resource_version": "1555878",
+    "deployment_uid": "3360fb27-d522-4b1d-9774-aa9e359e301a",
+    "job_pod_uid": "527537f8-434b-4e4b-a3a6-a325163636e6",
+    "job_uid": "67cf9e8e-5e0c-4296-b03d-bdf631735462",
+    "pod_restart_baseline": {
+      "kri-workload-698f67d7f6-bp6dt": 5,
+      "kri-workload-698f67d7f6-hb2rs": 5
+    },
+    "pod_restart_final": {
+      "kri-workload-698f67d7f6-bp6dt": 5,
+      "kri-workload-698f67d7f6-hb2rs": 5
+    },
+    "service_resource_version": "1195039",
+    "service_uid": "eeb2f7fd-f6a2-4aea-93c4-4c2fc9cbe6b7"
+  },
+  "mandatory_blockers": [],
+  "schema_version": "1.0",
+  "screenshot": {
+    "path": "evaluation/m18-browser-acceptance-20261201-v2.png",
+    "sha256": "976bda6ad61d0e89412bcbdae67518b52f58e150736aee2edb91c5c32fb5d50d",
+    "size_bytes": 1802154
+  },
+  "started_at": "2026-12-01T07:33:19.829175Z",
+  "status": "passed"
+}

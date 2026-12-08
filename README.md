@@ -105,29 +105,87 @@ Qdrant, start load, or alter Kubernetes resources are intentionally outside the
 offline verification path and require operator review. See the architecture and
 milestone procedures linked below before using them.
 
+To launch the interactive demo with the existing kind cluster, retained Qdrant
+container, local Ollama model, and admitted FastEmbed cache:
+
+```bash
+cp .env.example .env  # once; keep local values uncommitted
+make dev-up
+# open http://127.0.0.1:5173
+```
+
+`make dev-up` starts one loopback port-forward from
+`kic-monitoring/service/prometheus` to port 9090, starts the retained
+`kic-m6-qdrant` container only when it is stopped, validates its existing
+26-point/384-dimensional `kubernetes_knowledge` collection, verifies Ollama and
+the offline FastEmbed cache, and launches the existing `make dev-api` and
+`make dev-web` commands. Logs and owned process identities live under
+`.kri-state/dev`. It never synchronizes Qdrant or changes Kubernetes resources.
+
+```bash
+make dev-down
+```
+
+`make dev-down` stops only processes owned by the matching development session.
+It stops Qdrant only if that session started the container and never removes its
+volume or collection. The UI remains read-only until an operator explicitly
+confirms a bounded mutation. `make sync-knowledge`, workload deployment, and
+load generation remain separate write operations. The accepted M17/M18 records
+are evidence, not reusable bootstrap scripts.
+
+The M18 production build is emitted by `npm --prefix web run build` into
+`web/dist`. Serve those files behind the same-origin reverse proxy as FastAPI.
+`web/dist/config.js` may set `window.__KRI_CONFIG__.apiBaseUrl` at deployment
+time; leave it empty for the recommended same-origin layout. The supplied
+`web/public/_headers` defines the required CSP, clickjacking, MIME, referrer,
+permissions, hashed-asset caching, and no-cache runtime-configuration policy.
+TLS and user authentication/authorization belong at the reverse proxy; never
+expose Kubernetes, Prometheus, Qdrant, or Ollama to the browser.
+
 ## Evaluation and status
 
-The implemented backend covers workload control and collection through local LLM
-validation, paired RAG evaluation, and recommendation-effectiveness evaluation
-(M0-M14). Artifact lineage, durable workflow orchestration, full real-service
-backend acceptance, and the final production-oriented UI remain planned
-(M15-M18). The current React application is a local testing console, not a
-production control plane.
+M17 backend acceptance passed on 2026-11-29 with all mandatory real-service,
+durable-recovery, compatibility, and cleanup checks satisfied. M18 provides
+the production-oriented React workspace over those frozen APIs: dependency
+readiness, durable inference/evaluation operations, immutable artifact history,
+and lineage navigation extend the established workload/evidence interface.
+Final real-browser acceptance passed on 2026-12-01 with the corrected immutable
+workload image. It verified the complete bounded load, metrics, observation,
+analysis, RAG, LLM-input, durable-operation, artifact, and lineage workflow;
+preserved the application Deployment and Service; observed no Pod restart
+increase; and completed ownership-bound cleanup. The earlier fail-closed run
+and its missing-summary evidence remain retained unchanged.
 
-The latest controlled M14 V4 experiment is **inconclusive**. The 220m CPU-limit
-candidate showed descriptive improvements of **+40.59% throughput** and
-**-23.50% p95 latency**, but it missed the throttling objective and regressed
-throughput per average CPU core. More importantly, candidate trials continued
-after readiness-warning stop conditions had been triggered, making them
-procedurally invalid. The result is not evidence of a verified optimization.
-The exact objectives, limitations, rollback status, and artifact digests are in
-the [M14 V4 report](docs/M14_LOCAL_EXPERIMENT_REPORT_V4.md).
+The accepted M17 report is
+`m17-real-service-acceptance-20261129-v7` (canonical SHA-256
+`0679776c5252ce906c9897c46e3ba4d112f9e99534bf566bf32b5c561a3f51a7`;
+local envelope file SHA-256
+`c1041c3400b2bec8d4c8e7346b4618230a442caac4c4f51f56e1df32a0b403c5`).
+Its contained real-service state is intentionally gitignored; the immutable
+identity and verified outcome are recorded in [project progress](docs/PROGRESS.md).
+The repository-retained [M18 PASS record](evaluation/m18-browser-acceptance-20261201-v2.json)
+has SHA-256
+`a827181a9a0d6aee941bc8336bc83634b3183220a6df00d0da00ece7b8ef12d4`;
+its [full-page screenshot](evaluation/m18-browser-acceptance-20261201-v2.png)
+has SHA-256
+`976bda6ad61d0e89412bcbdae67518b52f58e150736aee2edb91c5c32fb5d50d`.
+
+The latest valid controlled M14 experiment is still not evidence of a verified
+optimization. V6 completed all four approved trials and observed a descriptive
+**+31.91% mean-throughput** change. Its preserved policy-1.0 report is
+`inconclusive`; the corrected policy-1.1 replay validly accepts collected empty
+event sets but classifies the candidate `ineffective` because the throttling
+objective was missed and CPU efficiency regressed. See the
+[M14 V6 report](docs/M14_LOCAL_EXPERIMENT_REPORT_V6.md).
 
 Current limitations include a small M13 evaluation dataset, slow CPU-only local
-inference, loopback-oriented API/UI operation without production identity or TLS,
-and no valid real-cluster M14 acceptance result. Generated experiment data remains
+inference, single-host filesystem-backed operation state, and no valid
+real-cluster M14 effectiveness result. The demo assumes prepared local
+Kubernetes, Prometheus, Qdrant, model-cache, and Ollama dependencies; this
+repository does not ship a one-command production stack, identity provider,
+TLS terminator, or multi-user scheduler. Generated experiment data remains
 local by default; the repository retains only compact, reviewable evaluation
-plans, manifests, and reports.
+plans, manifests, reports, and final browser evidence.
 
 ## Documentation
 
@@ -138,8 +196,8 @@ plans, manifests, and reports.
 - [Evaluation methodology](docs/EVALUATION.md)
 - [Roadmap and acceptance criteria](docs/ROADMAP.md)
 - [Verified progress and limitations](docs/PROGRESS.md)
-- [M14 V4 experiment plan](docs/M14_LOCAL_EXPERIMENT_PLAN_V4.md)
-- [M14 V4 experiment report](docs/M14_LOCAL_EXPERIMENT_REPORT_V4.md)
+- [M14 V6 experiment plan](docs/M14_LOCAL_EXPERIMENT_PLAN_V6.md)
+- [M14 V6 experiment report](docs/M14_LOCAL_EXPERIMENT_REPORT_V6.md)
 
 Contributor and agent workflow constraints are kept in [AGENTS.md](AGENTS.md)
 rather than duplicated here.

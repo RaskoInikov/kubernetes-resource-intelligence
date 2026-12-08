@@ -125,6 +125,45 @@ service identities plus timestamps and artifact digests. Evidence is labeled
 as fresh real, retained real, recorded, or mocked. Mandatory skipped, failed, or
 inconclusive checks prevent backend acceptance and therefore block M18.
 
+Run the offline-only acceptance harness with a new immutable report ID:
+
+```console
+make backend-acceptance-offline REPORT_ID=<unique-lowercase-id>
+```
+
+The target uses the project `.venv/bin/python` interpreter by default; set
+`M17_PYTHON` explicitly only when the configured project environment lives at
+another path.
+
+The fixed no-shell command allowlist runs local formatting, linting, strict
+typing, branch-covered tests, retained-artifact replay, deterministic
+evaluation, offline reliability, focused backend safety, repository-integrity,
+and in-process compatibility checks. The safety command uses the in-process ASGI
+application and local doubles only. Evidence and the canonical-digest report are created
+under `.kri-state/acceptance/`. The command lists every non-passing mandatory
+criterion and exits nonzero because the approval-gated real-service and cleanup
+criteria remain explicitly unverified. It does not contact
+Kubernetes, Prometheus, Qdrant, Ollama, or any other external service.
+
+The pending real-service phase is bounded by
+`docs/M17_REAL_SERVICE_ACCEPTANCE_PLAN_V1.md`. It reuses the passing immutable
+offline report and retained M12–M15 evidence, permits no Kubernetes mutation or
+load experiment, and separates GET-only readiness, contained API/recovery work,
+and cleanup/reporting into independently approved gates. Its execution requires
+an exact separately reviewed approval JSON for each gate. After approval,
+invoke only one gate at a time with:
+
+```console
+.venv/bin/python scripts/run_m17_real_acceptance.py --approval <approval.json>
+```
+
+G2 approval sets `prior_evidence_sha256` to the G1 digest. G3 sets that field to
+the G2 digest, also sets `g1_evidence_sha256`, and supplies a fresh `report_id`.
+The runner stops after persisting one gate bundle; it never advances to the next
+gate on its own. A stopped G2 can be followed by separately approved G3 cleanup,
+but the final report remains `not_accepted`. Implementing and offline-testing
+the runner does not authorize a live call.
+
 ## Reproducibility and Leakage Controls
 
 - Preserve immutable inputs, raw outputs, validation reports, exact settings,

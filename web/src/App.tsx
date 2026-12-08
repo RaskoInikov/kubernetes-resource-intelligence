@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api, type MetricsRange, type PipelineApi } from "./api";
 import { ErrorNotice, JsonDetails, MetricChart, MissingDataList } from "./components";
+import { M18Workspace } from "./M18Workspace";
 import type {
   AnalysisReport,
   ExperimentRecord,
@@ -75,7 +76,13 @@ function StageHeader({ number, title, state }: { number: number; title: string; 
   );
 }
 
-export function App({ client = api }: { client?: PipelineApi }) {
+export function App({
+  client = api,
+  confirmMutation = (scope: string) => window.confirm(scope),
+}: {
+  client?: PipelineApi;
+  confirmMutation?: (scope: string) => boolean;
+}) {
   const interval = useMemo(initialInterval, []);
   const [workload, setWorkload] = useState<WorkloadConfiguration>({
     schema_version: "1.0",
@@ -190,12 +197,12 @@ export function App({ client = api }: { client?: PipelineApi }) {
     <main>
       <header className="topbar">
         <div>
-          <p className="eyebrow">Local pipeline debugger</p>
+          <p className="eyebrow">Operator evidence workspace</p>
           <h1>Kubernetes Resource Intelligence</h1>
         </div>
         <div className="scope-note">
-          <strong>M11 test interface</strong>
-          <span>No LLM calls or automatic remediation</span>
+          <strong>M18 Final UI</strong>
+          <span>Measured, deterministic, retrieved, generated & validated evidence</span>
           <span className={apiConnectionFailed ? "api-state failed" : "api-state"} role={apiConnectionFailed ? "alert" : "status"}>{apiConnection}</span>
         </div>
       </header>
@@ -230,9 +237,9 @@ export function App({ client = api }: { client?: PipelineApi }) {
               </Field>
             </div>
             <div className="actions">
-              <button disabled={Boolean(busy)} onClick={() => run("workload", () => client.deployWorkload(workload), () => undefined)}>Deploy / update</button>
+              <button disabled={Boolean(busy)} onClick={() => { if (confirmMutation(`Approve Kubernetes mutation: deploy/update payments/kri-workload with ${workload.replicas} replicas and resources ${workload.cpu_request}/${workload.cpu_limit} CPU, ${workload.memory_request}/${workload.memory_limit} memory?`)) void run("workload", () => client.deployWorkload(workload), () => undefined); }}>Deploy / update</button>
               <button className="secondary" disabled={Boolean(busy)} onClick={() => run("workload", () => client.getWorkload(), setWorkloadSnapshot)}>Refresh state</button>
-              <button className="danger" disabled={Boolean(busy)} onClick={() => run("workload", () => client.deleteWorkload(), () => setWorkloadSnapshot(undefined))}>Delete application</button>
+              <button className="danger" disabled={Boolean(busy)} onClick={() => { if (confirmMutation("Approve Kubernetes mutation: delete only the managed payments/kri-workload Deployment and Service?")) void run("workload", () => client.deleteWorkload(), () => setWorkloadSnapshot(undefined)); }}>Delete application</button>
             </div>
             <ErrorNotice message={errors.workload} />
             {workloadSnapshot && (
@@ -268,9 +275,9 @@ export function App({ client = api }: { client?: PipelineApi }) {
               </Field>
             </div>
             <div className="actions">
-              <button disabled={Boolean(busy)} onClick={() => run("load", () => client.startLoad(workload, load, experimentId || undefined), (record) => { setExperiment(record); setExperimentId(record.experiment_id); })}>Start load</button>
+              <button disabled={Boolean(busy)} onClick={() => { if (confirmMutation(`Approve disposable load Job: ${load.workload_mode}, ${load.request_rate} req/s, concurrency ${load.concurrency}, duration ${load.duration_seconds}s?`)) void run("load", () => client.startLoad(workload, load, experimentId || undefined), (record) => { setExperiment(record); setExperimentId(record.experiment_id); }); }}>Start load</button>
               <button className="secondary" disabled={Boolean(busy) || !currentExperimentId} onClick={() => run("load", () => client.getLoad(currentExperimentId), setExperiment)}>Refresh status</button>
-              <button className="warning" disabled={Boolean(busy) || !currentExperimentId} onClick={() => run("load", () => client.stopLoad(currentExperimentId), setExperiment)}>Stop load only</button>
+              <button className="warning" disabled={Boolean(busy) || !currentExperimentId} onClick={() => { if (confirmMutation(`Approve deletion of only load Job ${currentExperimentId}? The application remains deployed.`)) void run("load", () => client.stopLoad(currentExperimentId), setExperiment); }}>Stop load only</button>
             </div>
             <p className="hint">Stopping load never deletes the application.</p>
             <ErrorNotice message={errors.load} />
@@ -379,6 +386,7 @@ export function App({ client = api }: { client?: PipelineApi }) {
           </article>
         </section>
       </div>
+      <M18Workspace client={client} />
       {busy && <div className="busy" role="status">Running {busy}…</div>}
     </main>
   );

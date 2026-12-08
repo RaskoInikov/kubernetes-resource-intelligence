@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from kri.artifacts import (
     ArtifactCatalogBuilder,
@@ -23,6 +24,8 @@ from kri.contracts import (
     ArtifactParentReference,
     ArtifactType,
     ArtifactValidationStatus,
+    LineageEdge,
+    LineageGraph,
     LineageRelationship,
     LineageValidationStatus,
 )
@@ -315,3 +318,266 @@ def test_symlink_escape_is_reported_without_reading_target(tmp_path: Path) -> No
 
     assert catalog.entries == ()
     assert [issue.code for issue in catalog.issues] == ["unsafe_path"]
+
+
+def test_catalog_builder_bounds_races_and_fallbacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(ArtifactCatalogError, match="at least one"):
+        ArtifactCatalogBuilder({})
+    with pytest.raises(ArtifactCatalogError, match="bounds"):
+        ArtifactCatalogBuilder({"root": tmp_path}, max_files=0)
+    with pytest.raises(ArtifactCatalogError, match="not a directory"):
+        ArtifactCatalogBuilder({"root": tmp_path / "missing"}).build("missing")
+
+    (tmp_path / "directory.json").mkdir()
+    (tmp_path / "one.json").write_text("{}")
+    (tmp_path / "two.json").write_text("{}")
+    with pytest.raises(ArtifactCatalogError, match="file limit"):
+        ArtifactCatalogBuilder({"root": tmp_path}, max_files=1).build("limited")
+    limited = ArtifactCatalogBuilder(
+        {"root": tmp_path}, max_file_bytes=1, clock=lambda: NOW
+    ).build("size-limited")
+    assert {issue.code for issue in limited.issues} == {"artifact_too_large"}
+
+    race_root = tmp_path / "race"
+    race_root.mkdir()
+    raced = race_root / "raced.json"
+    raced.write_text("{}")
+    original_stat = Path.stat
+
+    def stale_stat(self: Path, *, follow_symlinks: bool = True) -> object:
+        value = original_stat(self, follow_symlinks=follow_symlinks)
+        if self.resolve() == raced.resolve():
+
+            class Stale:
+                st_mode = value.st_mode
+                st_size = 1
+
+            return Stale()
+        return value
+
+    monkeypatch.setattr(Path, "stat", stale_stat)
+    grown = ArtifactCatalogBuilder(
+        {"root": race_root}, max_file_bytes=1, clock=lambda: NOW
+    ).build("grown")
+    assert grown.issues[0].code == "artifact_too_large"
+    monkeypatch.setattr(Path, "stat", original_stat)
+
+    with pytest.raises(ArtifactCatalogError, match="naive"):
+        ArtifactCatalogBuilder(
+            {"root": race_root}, clock=lambda: datetime(2026, 11, 14)
+        ).build("naive")
+    assert (
+        ArtifactCatalogBuilder._detect({"report_sha256": "0" * 64, "report": {}})
+        is None
+    )
+    assert (
+        ArtifactCatalogBuilder._candidate_id(ArtifactType.UNKNOWN, {}, "a" * 64)
+        == "unknown:aaaaaaaaaaaaaaaa"
+    )
+    with pytest.raises(ArtifactCatalogError, match="unsupported artifact adapter"):
+        ArtifactCatalogBuilder._fields(ArtifactType.UNKNOWN, limited)
+
+
+def test_ambiguous_lineage_and_all_query_guards(tmp_path: Path) -> None:
+    digest = "a" * 64
+    parents = tuple(
+        ArtifactEntry(
+            artifact_key=f"root:parent-{index}.json",
+            root_id="root",
+            relative_path=f"parent-{index}.json",
+            artifact_type=ArtifactType.ANALYSIS,
+            artifact_id="same-parent",
+            validation_status=ArtifactValidationStatus.VALID,
+            content_sha256=digest,
+            payload_sha256=digest,
+            size_bytes=1,
+        )
+        for index in range(2)
+    )
+    child = ArtifactEntry(
+        artifact_key="root:child.json",
+        root_id="root",
+        relative_path="child.json",
+        artifact_type=ArtifactType.ANALYSIS,
+        artifact_id="child",
+        validation_status=ArtifactValidationStatus.VALID,
+        content_sha256="b" * 64,
+        payload_sha256="b" * 64,
+        size_bytes=1,
+        parents=(
+            ArtifactParentReference(
+                relationship=LineageRelationship.ANALYZES,
+                parent_type=ArtifactType.ANALYSIS,
+                parent_id="same-parent",
+                expected_sha256=digest,
+                digest_kind=ArtifactDigestKind.PAYLOAD,
+            ),
+        ),
+    )
+    catalog = ArtifactCatalog(
+        catalog_id="ambiguous",
+        built_at=NOW,
+        root_ids=("root",),
+        source_scan_sha256="c" * 64,
+        entries=(child, *parents),
+        issues=(),
+    )
+    graph = build_lineage_graph(catalog)
+    assert graph.edges[0].validation_status is LineageValidationStatus.AMBIGUOUS
+    with pytest.raises(ArtifactCatalogError, match="exceeds"):
+        list_artifacts(catalog, cursor="4")
+    with pytest.raises(ArtifactCatalogError, match="positive"):
+        inspect_artifact(catalog, {"root": tmp_path}, child.artifact_key, max_bytes=0)
+    with pytest.raises(ArtifactCatalogError, match="not configured"):
+        inspect_artifact(catalog, {}, child.artifact_key)
+
+    content = tmp_path / "child.json"
+    content.write_text("x")
+    single = ArtifactCatalog(
+        catalog_id="inspect",
+        built_at=NOW,
+        root_ids=("root",),
+        source_scan_sha256="d" * 64,
+        entries=(
+            child.model_copy(
+                update={
+                    "content_sha256": hashlib.sha256(b"x").hexdigest(),
+                    "size_bytes": 2,
+                }
+            ),
+        ),
+        issues=(),
+    )
+    with pytest.raises(ArtifactCatalogError, match="inspection-size"):
+        inspect_artifact(single, {"root": tmp_path}, child.artifact_key, max_bytes=1)
+    outside = tmp_path.parent / "outside-artifact.json"
+    outside.write_text("x")
+    content.unlink()
+    content.symlink_to(outside)
+    with pytest.raises(ArtifactCatalogError, match="escapes"):
+        inspect_artifact(single, {"root": tmp_path}, child.artifact_key)
+
+    with pytest.raises(ArtifactCatalogError, match="not a graph node"):
+        traverse_lineage(graph, "missing")
+    with pytest.raises(ArtifactCatalogError, match="direction"):
+        traverse_lineage(graph, child.artifact_key, direction="sideways")
+    with pytest.raises(ArtifactCatalogError, match="bounds"):
+        traverse_lineage(graph, child.artifact_key, max_depth=-1)
+    assert traverse_lineage(graph, child.artifact_key, max_depth=0) == (
+        child.artifact_key,
+    )
+
+
+def test_lineage_traversal_duplicate_depth_and_node_limits() -> None:
+    edge = LineageEdge(
+        child_key="child",
+        parent_key="parent",
+        relationship=LineageRelationship.ANALYZES,
+        parent_type=ArtifactType.ANALYSIS,
+        parent_id="parent",
+        digest_kind=ArtifactDigestKind.PAYLOAD,
+        expected_sha256="a" * 64,
+        resolved_sha256="a" * 64,
+        validation_status=LineageValidationStatus.VALID,
+    )
+    graph = LineageGraph(
+        catalog_id="traversal",
+        source_scan_sha256="b" * 64,
+        node_keys=("child", "parent"),
+        edges=(edge, edge),
+        issues=(),
+        valid=True,
+    )
+    assert traverse_lineage(graph, "parent", direction="descendants") == (
+        "child",
+        "parent",
+    )
+    assert traverse_lineage(graph, "child") == ("child", "parent")
+    with pytest.raises(ArtifactCatalogError, match="node limit"):
+        traverse_lineage(graph, "child", max_nodes=1)
+
+    reverse = edge.model_copy(update={"child_key": "parent", "parent_key": "child"})
+    cyclic = graph.model_copy(update={"edges": (edge, reverse)})
+    assert traverse_lineage(cyclic, "child") == ("child", "parent")
+
+
+def test_artifact_and_lineage_contract_validation_guards() -> None:
+    base = ArtifactEntry(
+        artifact_key="root:item.json",
+        root_id="root",
+        relative_path="item.json",
+        artifact_type=ArtifactType.ANALYSIS,
+        artifact_id="item",
+        validation_status=ArtifactValidationStatus.VALID,
+        content_sha256="a" * 64,
+        payload_sha256="a" * 64,
+        size_bytes=1,
+    ).model_dump(mode="json")
+    assert ArtifactEntry.model_validate({**base, "created_at": None}).created_at is None
+    invalid_entries = (
+        ({"relative_path": "../escape.json"}, "contained"),
+        ({"artifact_key": "other:item.json"}, "artifact key"),
+        ({"validation_error": "unexpected"}, "status and error"),
+        ({"artifact_type": "unknown"}, "known type"),
+        ({"payload_sha256": None}, "payload digest"),
+        ({"created_at": datetime(2026, 11, 14)}, "timezone"),
+    )
+    for update, message in invalid_entries:
+        with pytest.raises(ValidationError, match=message):
+            ArtifactEntry.model_validate({**base, **update})
+
+    entry = ArtifactEntry.model_validate(base)
+    catalog = ArtifactCatalog(
+        catalog_id="contract",
+        built_at=NOW,
+        root_ids=("root",),
+        source_scan_sha256="b" * 64,
+        entries=(entry,),
+        issues=(),
+    )
+    catalog_data = catalog.model_dump(mode="json")
+    with pytest.raises(ValidationError, match="catalog timestamp"):
+        ArtifactCatalog.model_validate(
+            {**catalog_data, "built_at": datetime(2026, 11, 14)}
+        )
+    with pytest.raises(ValidationError, match="root IDs"):
+        ArtifactCatalog.model_validate({**catalog_data, "root_ids": ["z", "a"]})
+    with pytest.raises(ValidationError, match="entries"):
+        ArtifactCatalog.model_validate({**catalog_data, "entries": [base, base]})
+
+    edge = LineageEdge(
+        child_key="child",
+        parent_key="parent",
+        relationship=LineageRelationship.ANALYZES,
+        parent_type=ArtifactType.ANALYSIS,
+        parent_id="parent",
+        digest_kind=ArtifactDigestKind.PAYLOAD,
+        expected_sha256="c" * 64,
+        resolved_sha256="c" * 64,
+        validation_status=LineageValidationStatus.VALID,
+    )
+    graph = LineageGraph(
+        catalog_id="graph",
+        source_scan_sha256="d" * 64,
+        node_keys=("child", "parent"),
+        edges=(edge,),
+        issues=(),
+        valid=True,
+    )
+    graph_data = graph.model_dump(mode="json")
+    with pytest.raises(ValidationError, match="nodes"):
+        LineageGraph.model_validate({**graph_data, "node_keys": ["parent", "child"]})
+    with pytest.raises(ValidationError, match="ordered"):
+        LineageGraph.model_validate(
+            {
+                **graph_data,
+                "edges": [
+                    edge.model_dump(mode="json"),
+                    {**edge.model_dump(mode="json"), "child_key": "a"},
+                ],
+            }
+        )
+    with pytest.raises(ValidationError, match="validity"):
+        LineageGraph.model_validate({**graph_data, "valid": False})

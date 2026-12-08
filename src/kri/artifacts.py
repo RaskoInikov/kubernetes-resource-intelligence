@@ -22,6 +22,7 @@ from kri.contracts import (
     ArtifactParentReference,
     ArtifactType,
     ArtifactValidationStatus,
+    CompatibilityManifestEnvelope,
     EffectivenessPlanEnvelope,
     EffectivenessTrialManifest,
     ExperimentRecord,
@@ -288,6 +289,8 @@ class ArtifactCatalogBuilder:
 
     @staticmethod
     def _detect(raw: dict[str, Any]) -> tuple[ArtifactType, type[BaseModel]] | None:
+        if "manifest_sha256" in raw and "manifest" in raw:
+            return ArtifactType.COMPATIBILITY_MANIFEST, CompatibilityManifestEnvelope
         if "plan_sha256" in raw and "plan" in raw:
             return ArtifactType.EFFECTIVENESS_PLAN, EffectivenessPlanEnvelope
         if "package_sha256" in raw and "package" in raw:
@@ -332,7 +335,8 @@ class ArtifactCatalogBuilder:
         artifact_type: ArtifactType, raw: dict[str, Any], digest: str
     ) -> str:
         nested = (
-            raw.get("plan")
+            raw.get("manifest")
+            or raw.get("plan")
             or raw.get("report")
             or raw.get("package")
             or raw.get("artifact")
@@ -340,6 +344,7 @@ class ArtifactCatalogBuilder:
         )
         values = nested if isinstance(nested, dict) else raw
         for field in (
+            "manifest_id",
             "experiment_id",
             "observation_id",
             "analysis_id",
@@ -696,6 +701,16 @@ class ArtifactCatalogBuilder:
                         report.plan_id,
                     ),
                 ),
+            }
+        if artifact_type is ArtifactType.COMPATIBILITY_MANIFEST:
+            value = CompatibilityManifestEnvelope.model_validate(model)
+            manifest = value.manifest
+            return {
+                "artifact_id": manifest.manifest_id,
+                "schema_version": value.schema_version,
+                "created_at": manifest.created_at,
+                "status": "frozen",
+                "payload_sha256": value.manifest_sha256,
             }
         raise ArtifactCatalogError(f"unsupported artifact adapter: {artifact_type}")
 

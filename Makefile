@@ -1,6 +1,7 @@
-.PHONY: dev-api dev-check dev-web format frontend lint sync-knowledge test typecheck verify workload-image
+.PHONY: backend-acceptance-offline dev-api dev-check dev-down dev-up dev-web format frontend lint sync-knowledge test typecheck verify workload-image
 
 IMAGE ?= kri-workload:local
+M17_PYTHON ?= .venv/bin/python
 
 format:
 	python -m ruff format .
@@ -32,7 +33,16 @@ dev-api: dev-check
 dev-web:
 	npm --prefix web run dev
 
+dev-up:
+	.venv/bin/python scripts/dev_environment.py up
+
+dev-down:
+	.venv/bin/python scripts/dev_environment.py down
+
 verify: lint typecheck test frontend
+
+backend-acceptance-offline:
+	$(M17_PYTHON) scripts/run_backend_acceptance.py --report-id "$(REPORT_ID)"
 
 workload-image:
 	docker build --tag "$(IMAGE)" deploy/workload

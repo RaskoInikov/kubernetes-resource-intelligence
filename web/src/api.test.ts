@@ -25,8 +25,30 @@ describe("M10 API client", () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/workload",
-      expect.objectContaining({ method: "PUT", body: JSON.stringify(configuration) }),
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify(configuration),
+        headers: expect.objectContaining({ "X-KRI-Mutation-Approval": "approved" }),
+      }),
     );
+  });
+
+  it("uses the frozen operation, artifact, and lineage routes", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(
+      new Response(JSON.stringify({ schema_version: "1.0" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.submitOperation("quality_evaluation", "quality-ui-1", { schema_version: "1.0" }, 300);
+    await api.inspectArtifact("evaluation:quality-ui-1.json");
+    await api.traverseLineage("evaluation:quality-ui-1.json", "ancestors");
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/v1/operations/quality-evaluation", expect.objectContaining({ method: "POST" }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/v1/artifacts/content?artifact_key=evaluation%3Aquality-ui-1.json", expect.any(Object));
+    expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/v1/lineage/traverse?artifact_key=evaluation%3Aquality-ui-1.json&direction=ancestors&max_depth=20&max_nodes=200", expect.any(Object));
   });
 
   it("retains structured API failures", async () => {

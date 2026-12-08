@@ -18,6 +18,7 @@ from kri.contracts import (
     GeneratedCitation,
     GeneratedUncertainty,
     InferenceArtifactEnvelope,
+    InferenceCreateRequest,
     InferenceFailure,
     InferenceOptions,
     InferenceRunArtifact,
@@ -808,3 +809,6 @@ def test_inference_contracts_reject_inconsistent_states(tmp_path: Path) -> None:
     input_store = LLMInputStore(tmp_path / "inputs")
     input_store.save(source.package)
     assert input_store.load_artifact(source.package.package_id) == source
+
+    with pytest.raises(ValidationError, match="request IDs"):
+        InferenceCreateRequest(package_id="INVALID", run_id="valid", rag_mode="off")

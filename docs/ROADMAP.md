@@ -22,11 +22,10 @@ M16 — Complete FastAPI backend workflow integration.
 M17 — End-to-end reliability, evaluation, and backend acceptance.
 M18 — Final production-oriented React UI.
 
-M0–M11 are the completed foundation and their acceptance history is preserved
-below. M12–M17 form a mandatory backend-completion sequence. M18 must not begin
-until every M12–M17 criterion has verified evidence recorded in
-`docs/PROGRESS.md`; frontend work must not be used to hide or relocate an
-unfinished backend responsibility.
+M0–M18 are implemented. M17 backend acceptance passed before M18 began, and M18
+subsequently passed final real-browser acceptance. The criteria below remain the
+normative acceptance history; exact outcomes, limitations, and evidence
+identities are recorded in `docs/PROGRESS.md`.
 
 ## M0 Acceptance Criteria
 
@@ -533,9 +532,9 @@ unfinished backend responsibility.
 - A versioned backend acceptance report lists every criterion, command, result,
   evidence artifact, limitation, and unresolved risk. A failed, skipped, or
   inconclusive mandatory check prevents backend acceptance.
-- M17 freezes the supported API and artifact contracts for M18. M18 is not
-  started and the backend is not called accepted until all mandatory M12–M17
-  evidence is present in `docs/PROGRESS.md` and cleanup has been verified.
+- M17 freezes the supported API and artifact contracts for M18. M18 was not
+  started and the backend was not called accepted until all mandatory M12–M17
+  evidence was present in `docs/PROGRESS.md` and cleanup had been verified.
 
 ## M18 Acceptance Criteria
 
@@ -583,9 +582,9 @@ Each milestone must:
 
 Do not implement future milestones automatically.
 
-M12–M17 must be completed sequentially before M18 begins. A planned contract,
-offline mock, retained artifact, or skipped real-service check is not a
-substitute for the real verification explicitly required by a milestone.
+M12–M17 were completed sequentially before M18 began. A planned contract,
+offline mock, retained artifact, or skipped real-service check was not accepted
+as a substitute for the real verification required by a milestone.
 
 ## Final Acceptance
 

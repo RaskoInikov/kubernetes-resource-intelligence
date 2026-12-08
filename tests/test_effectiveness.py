@@ -11,6 +11,7 @@ from kri.contracts import (
     EffectDirection,
     EffectivenessApproval,
     EffectivenessClassification,
+    EffectivenessEvaluationRequest,
     EffectivenessGuardrail,
     EffectivenessIssue,
     EffectivenessMeasurement,
@@ -35,6 +36,8 @@ from kri.contracts import (
     WorkloadMode,
 )
 from kri.effectiveness import (
+    EffectivenessReportStore,
+    EffectivenessReportStoreError,
     _configuration_from_observation,
     _measurement,
     _statistic,
@@ -61,6 +64,54 @@ def configuration(cpu_limit: str) -> WorkloadConfiguration:
         memory_limit="128Mi",
         replicas=1,
     )
+
+
+def test_effectiveness_request_rejects_unsafe_report_id() -> None:
+    with pytest.raises(ValidationError, match="report ID"):
+        EffectivenessEvaluationRequest(
+            plan=EffectivenessPlanEnvelope.model_validate_json(
+                Path("evaluation/m14-local-cpu-limit-plan-v6.json").read_text()
+            ),
+            approval=EffectivenessApproval.model_validate_json(
+                Path("evaluation/m14-local-cpu-limit-approval-g3-v6.json").read_text()
+            ),
+            trials=EffectivenessTrialManifest.model_validate_json(
+                Path("evaluation/m14-local-cpu-limit-trials-v6.json").read_text()
+            ),
+            report_id="INVALID",
+        )
+
+
+def test_effectiveness_store_rejects_unsafe_corrupt_and_write_failures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = EffectivenessReportStore(tmp_path / "reports")
+    with pytest.raises(EffectivenessReportStoreError, match="invalid"):
+        store.load("INVALID")
+    store.directory.mkdir()
+    (store.directory / "corrupt.json").write_text("{")
+    with pytest.raises(EffectivenessReportStoreError, match="invalid effectiveness"):
+        store.load("corrupt")
+
+    original = Path.write_text
+
+    def fail(
+        self: Path,
+        data: str,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> int:
+        if self.suffix == ".tmp":
+            raise OSError("read-only")
+        return original(self, data, encoding=encoding, errors=errors, newline=newline)
+
+    monkeypatch.setattr(Path, "write_text", fail)
+    retained = RecommendationEffectivenessReportEnvelope.model_validate_json(
+        Path("evaluation/m14-local-cpu-limit-report-v6-policy-1-1.json").read_text()
+    ).report
+    with pytest.raises(EffectivenessReportStoreError, match="read-only"):
+        store.save(retained.model_copy(update={"report_id": "write-failure"}))
 
 
 def plan() -> EffectivenessPlan:

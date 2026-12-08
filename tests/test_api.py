@@ -11,11 +11,19 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from kri.analysis import AnalysisError, DeterministicAnalyzer
+from kri.analysis import (
+    AnalysisError,
+    AnalysisStore,
+    AnalysisStoreError,
+    DeterministicAnalyzer,
+)
 from kri.api import (
     ApiProblemError,
     ApiServices,
+    _EffectivenessOperationHandler,
+    _InferenceOperationHandler,
     _problem,
+    _QualityOperationHandler,
     build_services,
     create_app,
     create_application,
@@ -51,7 +59,7 @@ from kri.effectiveness import (
     ReadOnlyEffectivenessEvaluator,
 )
 from kri.inference import InferenceError, InferenceStore, InferenceStoreError
-from kri.knowledge_index import KnowledgeIndexError
+from kri.knowledge_index import KnowledgeIndexError, QdrantCollectionInfo
 from kri.llm_input import (
     LLMInputBuilder,
     LLMInputError,
@@ -69,6 +77,7 @@ from kri.operations import (
     DependencyReadiness,
     OperationCapacityError,
     OperationConflictError,
+    OperationError,
     OperationManager,
     OperationStore,
     OperationStoreError,
@@ -79,7 +88,11 @@ from kri.quality_evaluation import (
     QualityEvaluationStoreError,
     QualityEvaluator,
 )
-from kri.rag import RAGError
+from kri.rag import (
+    OperationalEvidenceStore,
+    OperationalEvidenceStoreError,
+    RAGError,
+)
 from kri.workload import (
     ExperimentStoreError,
     KubernetesCommandError,
@@ -104,10 +117,16 @@ def execute_api_calls_inline(monkeypatch: pytest.MonkeyPatch) -> None:
 class ApiClient:
     """Small synchronous facade over HTTPX's in-process async ASGI transport."""
 
-    def __init__(self, app: FastAPI) -> None:
+    def __init__(self, app: FastAPI, *, approve_mutations: bool = True) -> None:
         self.app = app
+        self.approve_mutations = approve_mutations
 
     def request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        if self.approve_mutations and _is_mutation_request(method, path):
+            headers = dict(kwargs.pop("headers", {}))
+            headers.setdefault("X-KRI-Mutation-Approval", "approved")
+            kwargs["headers"] = headers
+
         async def send() -> httpx.Response:
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=self.app),
@@ -128,6 +147,17 @@ class ApiClient:
 
     def delete(self, path: str) -> httpx.Response:
         return self.request("DELETE", path)
+
+
+def _is_mutation_request(method: str, path: str) -> bool:
+    if method == "PUT" and path == "/api/v1/workload":
+        return True
+    if method == "DELETE" and path == "/api/v1/workload":
+        return True
+    return method == "POST" and (
+        path == "/api/v1/load-experiments"
+        or (path.startswith("/api/v1/load-experiments/") and path.endswith("/stop"))
+    )
 
 
 def identity() -> WorkloadIdentity:
@@ -349,7 +379,9 @@ def service_graph(tmp_path: Path) -> tuple[ApiServices, FakeWorkload, Any, Any]:
         observation_builder=ObservationBuilder(clock=lambda: NOW),
         observations=observations,
         analyzer=DeterministicAnalyzer(clock=lambda: NOW),
+        analyses=AnalysisStore(tmp_path / "analyses"),
         evidence=FakeEvidenceRetriever(),
+        evidence_store=OperationalEvidenceStore(tmp_path / "operational-evidence"),
         llm_builder=LLMInputBuilder(clock=lambda: NOW),
         llm_inputs=LLMInputStore(tmp_path / "llm-inputs"),
         inference=FakeInferenceRunner(),
@@ -470,6 +502,8 @@ def test_all_api_success_routes_and_openapi(tmp_path: Path) -> None:
     assert evidence_response.status_code == 200
     evidence = evidence_response.json()
     assert evidence["bundles"] == []
+    assert (tmp_path / "analyses" / "analysis-api.json").is_file()
+    assert (tmp_path / "operational-evidence" / "analysis-api.json").is_file()
 
     package_response = client.post(
         "/api/v1/llm-inputs",
@@ -850,6 +884,24 @@ def test_domain_error_handler_and_missing_artifacts(tmp_path: Path) -> None:
         (ObservationStoreError("corrupt"), 500, "observation_store_error"),
         (ObservationError("identity"), 422, "observation_error"),
         (AnalysisError("invalid"), 422, "analysis_error"),
+        (AnalysisStoreError("analysis does not exist"), 404, "analysis_not_found"),
+        (AnalysisStoreError("analysis already exists"), 409, "analysis_conflict"),
+        (AnalysisStoreError("corrupt"), 500, "analysis_store_error"),
+        (
+            OperationalEvidenceStoreError("evidence does not exist"),
+            404,
+            "operational_evidence_not_found",
+        ),
+        (
+            OperationalEvidenceStoreError("evidence already exists"),
+            409,
+            "operational_evidence_conflict",
+        ),
+        (
+            OperationalEvidenceStoreError("corrupt"),
+            500,
+            "operational_evidence_store_error",
+        ),
         (LLMInputError("mismatch"), 422, "llm_input_error"),
         (LLMInputStoreError("package does not exist"), 404, "llm_input_not_found"),
         (LLMInputStoreError("package already exists"), 409, "llm_input_conflict"),
@@ -894,6 +946,33 @@ def test_domain_error_mapping(error: Exception, status_code: int, code: str) -> 
     assert problem.message == str(error)
 
 
+@pytest.mark.parametrize(
+    ("error", "status_code", "code"),
+    [
+        (InferenceStoreError("corrupt"), 500, "inference_store_error"),
+        (
+            EffectivenessReportStoreError("corrupt"),
+            500,
+            "effectiveness_report_store_error",
+        ),
+        (
+            QualityEvaluationStoreError("corrupt"),
+            500,
+            "quality_evaluation_store_error",
+        ),
+        (ArtifactCatalogError("content drift"), 409, "artifact_drift"),
+        (ArtifactCatalogError("invalid catalog"), 422, "artifact_catalog_error"),
+        (OperationStoreError("corrupt"), 500, "operation_store_error"),
+        (OperationError("invalid"), 422, "operation_error"),
+    ],
+)
+def test_remaining_domain_error_mapping(
+    error: Exception, status_code: int, code: str
+) -> None:
+    problem = _problem(error)
+    assert (problem.status_code, problem.code) == (status_code, code)
+
+
 def test_unknown_error_is_not_hidden() -> None:
     error = RuntimeError("unexpected")
     with pytest.raises(RuntimeError, match="unexpected") as caught:
@@ -926,6 +1005,8 @@ def test_production_factory_and_runner_are_lazy_and_scoped(
         state_directory=tmp_path / "state",
     )
     assert isinstance(built.observations, ObservationStore)
+    assert isinstance(built.analyses, AnalysisStore)
+    assert isinstance(built.evidence_store, OperationalEvidenceStore)
     assert isinstance(built.llm_inputs, LLMInputStore)
     assert isinstance(built.operations, OperationManager)
     assert isinstance(built.readiness, DependencyReadiness)
@@ -946,3 +1027,185 @@ def test_production_factory_and_runner_are_lazy_and_scoped(
             {"factory": True, "host": "127.0.0.1", "port": 8000},
         )
     ]
+
+
+def test_operation_handlers_reconcile_present_missing_and_corrupt_artifacts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.test_inference import (
+        FakeClient,
+        runner,
+        source_artifact,
+        valid_candidate,
+    )
+    from tests.test_quality_evaluation import dataset_envelope
+
+    services, _, _, _ = service_graph(tmp_path)
+    source = source_artifact()
+    inference = runner(FakeClient(valid_candidate(source).model_dump_json())).run(
+        source, "run-reconcile", RAGMode.ON
+    )
+    inference_payload = {
+        "package_id": source.package.package_id,
+        "run_id": "run-reconcile",
+        "rag_mode": "on",
+    }
+    inference_handler = _InferenceOperationHandler(services)
+    monkeypatch.setattr(services.inference_store, "load", lambda _: inference)
+    assert inference_handler.reconcile(inference_payload) is not None
+    monkeypatch.setattr(
+        services.inference_store,
+        "load",
+        lambda _: (_ for _ in ()).throw(InferenceStoreError("does not exist")),
+    )
+    assert inference_handler.reconcile(inference_payload) is None
+    monkeypatch.setattr(
+        services.inference_store,
+        "load",
+        lambda _: (_ for _ in ()).throw(InferenceStoreError("corrupt")),
+    )
+    with pytest.raises(InferenceStoreError, match="corrupt"):
+        inference_handler.reconcile(inference_payload)
+
+    quality_payload = {
+        "evaluation_id": "quality-reconcile",
+        "dataset": dataset_envelope().model_dump(mode="json"),
+        "evidence_class": "offline-recorded",
+        "environment": {"source": "test"},
+    }
+    quality_handler = _QualityOperationHandler(services)
+    monkeypatch.setattr(services.quality_store, "load", lambda _: inference)
+    assert quality_handler.reconcile(quality_payload) is not None
+    for message in ("does not exist", "No such file"):
+        monkeypatch.setattr(
+            services.quality_store,
+            "load",
+            lambda _, value=message: (_ for _ in ()).throw(
+                QualityEvaluationStoreError(value)
+            ),
+        )
+        assert quality_handler.reconcile(quality_payload) is None
+    monkeypatch.setattr(
+        services.quality_store,
+        "load",
+        lambda _: (_ for _ in ()).throw(QualityEvaluationStoreError("corrupt")),
+    )
+    with pytest.raises(QualityEvaluationStoreError, match="corrupt"):
+        quality_handler.reconcile(quality_payload)
+
+    effectiveness_payload = {
+        "plan": json.loads(
+            Path("evaluation/m14-local-cpu-limit-plan-v6.json").read_text()
+        ),
+        "approval": json.loads(
+            Path("evaluation/m14-local-cpu-limit-approval-g3-v6.json").read_text()
+        ),
+        "trials": json.loads(
+            Path("evaluation/m14-local-cpu-limit-trials-v6.json").read_text()
+        ),
+        "report_id": "effectiveness-reconcile",
+        "rollback_status": "verified",
+        "cleanup_status": "verified",
+    }
+    effectiveness_handler = _EffectivenessOperationHandler(services)
+    monkeypatch.setattr(services.effectiveness_store, "load", lambda _: inference)
+    assert effectiveness_handler.reconcile(effectiveness_payload) is not None
+    monkeypatch.setattr(
+        services.effectiveness_store,
+        "load",
+        lambda _: (_ for _ in ()).throw(
+            EffectivenessReportStoreError("does not exist")
+        ),
+    )
+    assert effectiveness_handler.reconcile(effectiveness_payload) is None
+    monkeypatch.setattr(
+        services.effectiveness_store,
+        "load",
+        lambda _: (_ for _ in ()).throw(EffectivenessReportStoreError("corrupt")),
+    )
+    with pytest.raises(EffectivenessReportStoreError, match="corrupt"):
+        effectiveness_handler.reconcile(effectiveness_payload)
+    services.operations.shutdown()
+
+
+def test_validation_cancel_and_lifespan_routes(tmp_path: Path) -> None:
+    from tests.test_inference import (
+        FakeClient,
+        runner,
+        source_artifact,
+        valid_candidate,
+    )
+
+    services, _, _, _ = service_graph(tmp_path)
+    source = source_artifact()
+    accepted = runner(
+        FakeClient(valid_candidate(source, run_id="run-validation").model_dump_json())
+    ).run(source, "run-validation", RAGMode.ON)
+    services.inference_store.save(accepted)
+    app = create_app(services)
+    client = ApiClient(app)
+    response = client.get("/api/v1/inference-runs/run-validation/validation")
+    assert response.status_code == 200
+    assert response.json()["passed"] is True
+    cancelled = client.post("/api/v1/operations/missing/cancel")
+    assert cancelled.status_code == 404
+
+    async def lifespan() -> None:
+        async with app.router.lifespan_context(app):
+            pass
+
+    asyncio.run(lifespan())
+
+
+def test_production_readiness_probes_are_offline_and_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from kri.knowledge_index import DISTANCE, VECTOR_DIMENSION
+
+    monkeypatch.setattr("kri.api.KubernetesCollector.collect", lambda _: None)
+    collection: QdrantCollectionInfo | None = QdrantCollectionInfo(
+        VECTOR_DIMENSION, DISTANCE, 1
+    )
+    monkeypatch.setattr(
+        "kri.api.QdrantHttpGateway.get_collection", lambda *_: collection
+    )
+    monkeypatch.setattr("kri.api.OllamaClient.model_digest", lambda *_: "a" * 64)
+    configured = settings().model_copy(update={"ollama_model_digest": "a" * 64})
+    built = build_services(
+        configured,
+        results_directory=tmp_path / "results",
+        knowledge_root=Path("knowledge"),
+        evaluation_directory=tmp_path / "evaluation",
+        state_directory=tmp_path / "state",
+    )
+    readiness = cast(DependencyReadiness, built.readiness)
+    readiness.probes["kubernetes"]()
+    readiness.probes["knowledge_index"]()
+    readiness.probes["ollama_model"]()
+    readiness.probes["artifact_stores"]()
+
+    collection = None
+    with pytest.raises(RuntimeError, match="does not exist"):
+        readiness.probes["knowledge_index"]()
+    for invalid_collection in (
+        QdrantCollectionInfo(1, DISTANCE, 1),
+        QdrantCollectionInfo(VECTOR_DIMENSION, "Dot", 1),
+        QdrantCollectionInfo(VECTOR_DIMENSION, DISTANCE, 0),
+    ):
+        collection = invalid_collection
+        with pytest.raises(RuntimeError, match="empty or incompatible"):
+            readiness.probes["knowledge_index"]()
+    collection = QdrantCollectionInfo(VECTOR_DIMENSION, DISTANCE, 1)
+
+    monkeypatch.setattr("kri.api.OllamaClient.model_digest", lambda *_: "b" * 64)
+    with pytest.raises(RuntimeError, match="digest"):
+        readiness.probes["ollama_model"]()
+
+    (tmp_path / "evaluation").rmdir()
+    with pytest.raises(RuntimeError, match="artifact root"):
+        readiness.probes["artifact_stores"]()
+    (tmp_path / "evaluation").mkdir()
+    monkeypatch.setattr("kri.api.os.access", lambda *_: False)
+    with pytest.raises(RuntimeError, match="artifact root"):
+        readiness.probes["artifact_stores"]()
+    built.operations.shutdown()

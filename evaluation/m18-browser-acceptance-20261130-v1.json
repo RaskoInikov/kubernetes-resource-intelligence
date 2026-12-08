@@ -1,0 +1,112 @@
+{
+  "acceptance_id": "m18-browser-acceptance-20261130-v1",
+  "authorization_scope": {
+    "concurrency": 4,
+    "duration_seconds": 60,
+    "experiment_id": "m18-browser-load-20261130-v1",
+    "mode": "mixed",
+    "namespace": "payments",
+    "request_rate": 10
+  },
+  "browser": {
+    "acceptInsecureCerts": false,
+    "browserName": "firefox",
+    "browserVersion": "158.0",
+    "moz:buildID": "20261013210526",
+    "moz:headless": true,
+    "moz:platformVersion": "6.12.108-1-MANJARO",
+    "moz:processID": 289739,
+    "moz:profile": "/tmp/kri-m18-acceptance-firefox.7V9ywh",
+    "moz:shutdownTimeout": 60000,
+    "platformName": "linux",
+    "setWindowRect": true,
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:158.0) Gecko/20100101 Firefox/158.0"
+  },
+  "build": {
+    "config_sha256": "13d871f2abe7a4efb3ca02e87c33e59740429fc69a15fb3c9297dec784ec37c9",
+    "css_sha256": "0aa82673981fe711b35f42ee81f57de71397c562f57e07e3c7c2f7856f6b5d6d",
+    "index_sha256": "fae7983c0f9080909bd07ffc23a691829d1dcd03643df7c7205b5e09871d3b45",
+    "javascript_sha256": "8eb32bd020852ce0b6b14d8cb26f651a4c951efa9c204236c7b4d0e111921d4d"
+  },
+  "checks": [
+    {
+      "name": "readiness",
+      "ready_checks": 6,
+      "result": "passed"
+    },
+    {
+      "name": "workload_read",
+      "ready": "2/2",
+      "result": "passed"
+    },
+    {
+      "message": "succeeded Job has no load execution summary",
+      "name": "bounded_load",
+      "result": "failed",
+      "status": "succeeded_without_required_summary"
+    },
+    {
+      "name": "metrics",
+      "result": "passed",
+      "summary": "Collected 66 source series at 2026-11-30T10:07:29.851767Z. Values are raw; absent signals remain absent."
+    },
+    {
+      "name": "observation",
+      "result": "passed",
+      "summary": "2814\nsamples\n66\nseries\n1\nissues"
+    },
+    {
+      "name": "analysis",
+      "result": "passed",
+      "summary": "25\nstatistics\n2\nconditions\n1\nrecommendations"
+    },
+    {
+      "name": "rag",
+      "queries": 1,
+      "result": "passed"
+    },
+    {
+      "name": "llm_input",
+      "package_sha256": "db8810d083c9c6dab2088f5e833d73f75ad4b1667d92b099778de3c42df95890",
+      "result": "passed"
+    },
+    {
+      "name": "durable_operation",
+      "result": "passed",
+      "status": "succeeded"
+    },
+    {
+      "identity": "Immutable effectiveness_report \u00b7 valid \u00b7 sha256 51bb0dad885011b25a8ee3d1f733d47f27e6137cb4463e04cf9df579e066892a",
+      "name": "artifact_history",
+      "result": "passed"
+    },
+    {
+      "ancestor_count": 3,
+      "name": "lineage",
+      "result": "passed",
+      "summary": "126\nartifacts\n130\nlinks\n17\ndeclared issues"
+    }
+  ],
+  "completed_at": "2026-11-30T10:07:39.338290+00:00",
+  "experiment_browser_text": "Kubernetes Job succeeded, but required load execution summary was absent",
+  "identities": {
+    "analysis_id": "m18-browser-analysis-20261130-v1",
+    "effectiveness_report_id": "m18-browser-effectiveness-report-20261130-v1",
+    "experiment_id": "m18-browser-load-20261130-v1",
+    "observation_id": "m18-browser-observation-20261130-v1",
+    "operation_id": "m18-browser-effectiveness-20261130-v1",
+    "package_id": "m18-browser-llm-input-20261130-v1"
+  },
+  "mandatory_blockers": [
+    "succeeded Job has no load execution summary"
+  ],
+  "operation_browser_text": "m18-browser-effectiveness-20261130-v1\nsucceeded\n\n1/1 \u00b7 immutable result persisted\n\nCreated 2026-11-30T10:07:34.131765Z \u00b7 revision 3 \u00b7 recoveries 0\n\nValidated artifact: effectiveness_report/m18-browser-effectiveness-report-20261130-v1\n\nRaw operation",
+  "schema_version": "1.0",
+  "screenshot": {
+    "path": "evaluation/m18-browser-acceptance-20261130-v1.png",
+    "sha256": "6989f35a9db46d5698feb9f4e85d35dc725c5f3f22bd4f43d0d56bfe83d86084",
+    "size_bytes": 1764471
+  },
+  "started_at": "2026-11-30T10:07:28.318120+00:00",
+  "status": "stopped"
+}

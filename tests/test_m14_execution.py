@@ -46,6 +46,7 @@ from kri.m14_execution import (
     RetainedTrialEvidence,
     RolloutStabilizationCheckpoint,
     RolloutStabilizationEvidence,
+    _rollout_stabilization_problem,
     evaluate_execution_gate,
 )
 from scripts.check_m14_execution_gate import main as gate_main
@@ -1044,7 +1045,6 @@ def test_gate_contract_versions_and_orders_stabilization() -> None:
             rollout_completed_at=NOW - timedelta(minutes=4),
             rollout_stabilization=stable,
         )
-
     with pytest.raises(ValidationError, match="cannot overlap"):
         evidence(
             schema_version="1.2",
@@ -1055,6 +1055,91 @@ def test_gate_contract_versions_and_orders_stabilization() -> None:
             prior_measurement_started_at=NOW - timedelta(minutes=3, seconds=30),
             prior_measurement_completed_at=NOW - timedelta(minutes=2),
         )
+
+
+def test_stabilization_contract_and_candidate_restart_guards() -> None:
+    pods = snapshot(CANDIDATE).pods
+    with pytest.raises(ValidationError, match="timezone"):
+        RolloutStabilizationCheckpoint(
+            observed_at=datetime(2026, 11, 13),
+            pods=pods,
+            node_ready=True,
+            node_pressures=(),
+            prometheus_ready=True,
+            healthy_application_targets=2,
+            cadvisor_target_healthy=True,
+        )
+    duplicate = (pods[0], pods[0].model_copy(update={"uid": "other"}))
+    with pytest.raises(ValidationError, match="identities"):
+        RolloutStabilizationCheckpoint(
+            observed_at=NOW,
+            pods=duplicate,
+            node_ready=True,
+            node_pressures=(),
+            prometheus_ready=True,
+            healthy_application_targets=2,
+            cadvisor_target_healthy=True,
+        )
+    stable = stabilization()
+    with pytest.raises(ValidationError, match="ordered"):
+        RolloutStabilizationEvidence(start=stable.end, end=stable.start)
+    with pytest.raises(ValidationError, match="requires a rollout"):
+        evidence(
+            schema_version="1.2",
+            role=EffectivenessRole.CANDIDATE,
+            rollout_stabilization=stable,
+        )
+    too_early = stabilization()
+    with pytest.raises(ValidationError, match="must follow rollout"):
+        evidence(
+            schema_version="1.2",
+            role=EffectivenessRole.CANDIDATE,
+            rollout_started_at=NOW - timedelta(minutes=5),
+            rollout_completed_at=NOW - timedelta(minutes=3, seconds=30),
+            rollout_stabilization=too_early,
+        )
+
+    no_stabilization = evidence(schema_version="1.2", role=EffectivenessRole.CANDIDATE)
+    assert _rollout_stabilization_problem(no_stabilization, 2) is not None
+    restarted_pods = tuple(pod.model_copy(update={"restart_count": 1}) for pod in pods)
+    restarted = evidence(
+        schema_version="1.2",
+        role=EffectivenessRole.CANDIDATE,
+        workload_snapshot=snapshot(CANDIDATE, restart_counts=(1, 1)),
+        rollout_started_at=NOW - timedelta(minutes=5),
+        rollout_completed_at=NOW - timedelta(minutes=4),
+        rollout_stabilization=stabilization(
+            start_pods=restarted_pods, end_pods=restarted_pods
+        ),
+    )
+    assert "zero restarts" in (_rollout_stabilization_problem(restarted, 2) or "")
+
+
+def test_duplicate_rollout_warnings_report_missing_stabilization_once() -> None:
+    warning = KubernetesEvent(
+        event_type="Warning",
+        reason="Unhealthy",
+        message="Readiness probe failed: connection refused",
+        involved_kind="Pod",
+        involved_name="app-1",
+        timestamp=NOW - timedelta(minutes=4, seconds=30),
+    )
+    source = evidence(
+        schema_version="1.2",
+        role=EffectivenessRole.CANDIDATE,
+        workload_snapshot=snapshot(CANDIDATE, events=(warning, warning)),
+        prior_trials=(
+            retained(EffectivenessRole.BASELINE, 1),
+            retained(EffectivenessRole.BASELINE, 2),
+        ),
+        rollout_started_at=NOW - timedelta(minutes=5),
+        rollout_completed_at=NOW - timedelta(minutes=4),
+    )
+    envelope = plan_envelope(gate_schema="1.2")
+    result = evaluate_execution_gate(envelope, approval(envelope), source)
+    assert [item.code for item in result.issues].count(
+        "rollout_stabilization_missing"
+    ) == 1
 
 
 def test_gate_command_persists_pass_stop_and_refuses_overwrite(

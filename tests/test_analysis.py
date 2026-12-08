@@ -8,6 +8,8 @@ from pydantic import ValidationError
 
 from kri.analysis import (
     AnalysisError,
+    AnalysisStore,
+    AnalysisStoreError,
     DeterministicAnalyzer,
     _counter_summary,
     _cpu_millicores,
@@ -771,3 +773,40 @@ def test_recommendation_orchestration_safely_skips_rejected_candidates(
     assert not {"memory_limit", "memory_request"}.intersection(
         item.resource for item in memory_result
     )
+
+
+def test_analysis_store_is_create_only_and_validates_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = AnalysisStore(tmp_path / "analyses")
+    report = analyzer().analyze(observation(), "analysis-stored")
+
+    path = store.save(report)
+    assert path.name == "analysis-stored.json"
+    assert store.load("analysis-stored") == report
+    with pytest.raises(AnalysisStoreError, match="already exists"):
+        store.save(report)
+    with pytest.raises(AnalysisStoreError, match="invalid analysis artifact"):
+        store.save(report.model_copy(update={"analysis_id": "INVALID"}))
+    with pytest.raises(AnalysisStoreError, match="invalid analysis ID"):
+        store.load("INVALID")
+    with pytest.raises(AnalysisStoreError, match="does not exist"):
+        store.load("analysis-missing")
+
+    path.write_text("{}", encoding="utf-8")
+    with pytest.raises(AnalysisStoreError, match="invalid analysis artifact"):
+        store.load("analysis-stored")
+
+    blocked = tmp_path / "blocked"
+    blocked.write_text("not a directory", encoding="utf-8")
+    with pytest.raises(AnalysisStoreError):
+        AnalysisStore(blocked).save(
+            report.model_copy(update={"analysis_id": "analysis-blocked"})
+        )
+
+    def fail_link(*_: object) -> None:
+        raise OSError("link denied")
+
+    monkeypatch.setattr("kri.analysis.os.link", fail_link)
+    with pytest.raises(AnalysisStoreError, match="link denied"):
+        store.save(report.model_copy(update={"analysis_id": "analysis-link-error"}))

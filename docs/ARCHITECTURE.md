@@ -407,6 +407,163 @@ M17 supplies the acceptance harness rather than another production component.
 It verifies the complete backend against offline fixtures and, separately,
 approved real kind, Prometheus, isolated Qdrant, and Qwen3 services. The harness
 produces a versioned acceptance report and freezes supported contracts for M18.
+The accepted V7 session passed all twelve mandatory checks, verified cleanup,
+and recorded one nonblocking set of 15 exact historical-lineage exceptions.
+Earlier STOP and `not_accepted` artifacts remain immutable evidence rather than
+being rewritten by the accepted report.
+
+Acceptance reports are immutable, canonical-digest envelopes in a contained
+filesystem root. Their fail-closed contract keeps mandatory failures and
+unverified checks distinct from documented historical limitations; a report
+cannot claim acceptance unless all mandatory checks pass and cleanup is
+verified. The store is an evidence boundary only and does not execute checks or
+contact dependencies.
+
+The versioned M17 compatibility manifest freezes the canonical OpenAPI document,
+its exact path/method/operation-ID surface, supported immutable artifact schema
+versions, and digest-bound lineage required for backend acceptance. Historical
+lineage exceptions use exact issue fingerprints and are nonblocking only for the
+named retained artifact; they are not wildcard suppressions. Offline validation
+fails on API drift, required artifact or edge drift, unsupported versions, new
+lineage issues, or disappearance/change of a declared historical exception.
+
+The offline acceptance harness runs a fixed allowlist of local verification
+commands without a shell, including a focused backend-safety suite, then runs
+compatibility in-process over the injected OpenAPI schema and configured
+artifact roots. The safety suite exercises the real ASGI application and
+workload controller with injected local doubles: request bodies are bounded
+before route handling, cross-origin access is denied by the same-origin default,
+captured evidence and public errors redact recognized secret assignments, every
+Kubernetes mutation route requires the literal approval header documented by
+OpenAPI, and controller cleanup rejects resources outside its fixed ownership
+boundary. Each attempted check produces
+bounded, create-only JSON evidence with command, UTC interval, exit status,
+captured output digests, and an explicit truncation marker. Command failures do
+not short-circuit later checks. The report is persisted only after every
+criterion has a result. The recorded offline safety result cannot establish
+real-service cleanup: approval-gated real-service and cleanup criteria remain
+mandatory `unverified` entries in an offline-only report, so the harness cannot
+claim overall backend acceptance by itself.
+
+Each allowlisted child command inherits the process environment except for GNU
+Make recursion state (`MAKELEVEL`, `MAKEFLAGS`, and `MFLAGS`), which is removed
+so a harness launched by the documented Make target produces the same nested
+Make dry-run output as a direct launch. The exact configured Python argument
+vector remains unchanged and is still verified by the regression suite.
+
+The real-service runner is a separate approval boundary for immutable M17 plan
+V2. It accepts one strict approval document per invocation, revalidates the V2
+plan, preserved V1 failure evidence, compatibility manifest, passing offline
+report, and every referenced artifact before dispatch, and executes a fixed
+ordered action list for only that gate. G1 approval must contain the exact P1
+scope. P1 locally verifies the repository virtual-environment executable,
+default durable-operation state, and absence of a port/process owner before it
+starts exactly `.venv/bin/kri-api` on loopback. It binds the listener to the
+spawned PID/start identity and always stops only that process after G1 returns
+or raises. Startup and cleanup have a separate immutable record and do not
+alter the eight G1 actions. G2 binds G1 evidence; G3 independently binds both
+G1 and G2. Live HTTP is limited to fixed loopback API calls plus explicit
+read-only dependency clients, and Kubernetes subprocess use is limited to
+fixed `kubectl get` resources. The runner cannot construct a mutation-approval
+header. Evidence is redacted, bounded, create-only, and stored below the
+plan-specific root. V5 adds a coordinator mode to this same runner: one strict
+session authorization conditionally drives D1 and the existing G1–G3 action
+lists, while internal stage records retain the same prior-evidence hash binding
+and STOP semantics. The coordinator owns no new service and always performs
+the existing process-identity cleanup on failure or completion.
+
+The real-service backend uses STOP diagnostic policy 1.1 for future evidence.
+It catches an exception at the individual fixed-action boundary and transfers a
+bounded typed failure containing only the completed prefix, prior observations
+and checks, and ordered redacted per-action outcomes. The orchestration runner,
+not the live adapter, remains responsible for constructing and persisting the
+fail-closed gate evidence. This preserves enough information to distinguish a
+failed `/healthz` action from a failed `/readyz` action without retaining HTTP
+bodies, secrets, or an unbounded exception. Historical policy-1.0 gate files
+are neither reloaded into a new shape nor rewritten.
+
+M17 model restoration uses two additional explicit mutation boundaries. A2
+rehashes the immutable A1 V2 snapshot, writes only its pinned local `refs/main`,
+and atomically renames the complete owned staging root into the absent frozen
+FastEmbed cache. Compatibility is established by exact FastEmbed 0.9.1 source
+identities and static Hub-cache layout checks; A2 never imports or constructs
+FastEmbed. Q1 is separately approval-gated and may start only the retained M6
+Qdrant container, invoke the existing knowledge synchronization entry point
+once with offline model resolution, verify all 26 derived points, prove the M6
+collection unchanged, and stop only the process it started. Neither runner
+owns deletion or repair authority.
+
+Q1 readiness policy 2.0 is a versioned correction after the consumed V1 STOP.
+It keeps Docker port availability separate from application readiness and
+retries only transient transport failures or HTTP 503 within fixed time and
+attempt bounds. Permanent HTTP failures remain immediate stops. The V2 runner
+reuses the V1 reconstruction and validation component logic, adds immutable
+V1 STOP/diagnostic lineage, and preserves the single synchronization and
+ownership-bound cleanup limits.
+
+The pre-acceptance readiness diagnostic is a separate approval and storage
+boundary, not an acceptance gate. Its CLI reuses the established Linux
+PID/start-tick, command, listener-inode, and ownership-bound termination
+primitives. A no-redirect HTTP adapter permits only `/healthz` and `/readyz`,
+caps each body at 64 KiB, and makes at most one request to each. The typed core
+runner validates the immutable procedure and V1/V2 inputs both before and after
+the adapter, validates the exact six-check response, and persists only redacted
+structured evidence under a new diagnostic ID. Cleanup runs after success or
+failure; ambiguous ownership is never signaled. The adapter performs no
+acceptance action and exposes no mutation header or dependency write path.
+
+The FastEmbed R1 runner is a separate model-acquisition approval boundary. Its
+typed core validates the exact frozen plan and R1-only approval, checks that no
+staging/final/default FastEmbed cache exists, and writes only one create-only
+canonical evidence envelope. The live metadata adapter uses a no-redirect,
+no-retry standard-library client for exactly one public Hugging Face model
+identity JSON request followed by one tree JSON request whose URL contains the
+returned immutable commit. It retains records only for the six plan-permitted
+paths and never imports FastEmbed, follows content/LFS URLs, starts a service,
+or exposes A1/A2 behavior. Recorded fake-response tests cover the same adapter
+offline; a passing test is not live upstream evidence.
+
+The subsequent FastEmbed A1 runner is independently approval-gated and consumes
+only the passing immutable R1 envelope. Its downloader is restricted to the
+five R1-present files at the exact pinned commit and writes regular files only
+below a previously absent plan-owned staging snapshot. Streaming byte limits
+equal the R1-declared sizes; the ONNX object is verified by its LFS SHA-256 and
+the four small objects by Git blob identity, then SHA-256 is recorded for all
+five. The R1-absent preprocessor configuration is not required by the selected
+text tokenizer and is not downloaded. A1 never imports FastEmbed, initializes
+ONNX, writes the admitted cache or `refs/main`, or exposes A2/reconstruction
+behavior.
+
+The versioned A1 redirect policy is separate from the consumed A1 runner. Policy
+1.1 authorizes at most one external signed-content hostname, selected only by
+the first off-Hub transition in a chain that starts at an exact commit-pinned
+Hub file URL. HTTPS, DNS-host,
+credential, port, fragment, redirect-count, source-path, and later-host
+transitions are validated independently with bounded categorical failures. The
+selected host does not become an integrity authority: R1 sizes and file
+identities remain mandatory. Offline policy validation cannot authorize a new
+acquisition or modify the retained policy-1.0 STOP.
+
+The A1 V2 runner binds policy 1.1 into a new approval, staging, and evidence
+identity while treating the R1 PASS and A1 V1 STOP as immutable inputs. It
+reuses the frozen file-result and snapshot-validation contracts but has no path
+to V1 outputs. Its standard-library downloader returns both the response and
+the per-request redirect-policy state so final-host validation occurs before
+any body is opened. V2 retains the original byte and digest gates and stops
+before cache admission or A2.
+
+G3 remains executable for cleanup after a stopped G2, but cleanup cannot repair
+the failed mandatory real-service check: the resulting immutable report is
+`not_accepted`. Only passing G1, G2, and G3 evidence can produce an accepted
+report. The runner implementation and fake/recorded offline tests grant no live
+service authority.
+
+The G1 Kubernetes baseline derives—not assumes—its identity check. It binds the
+configured cluster/namespace to the exact Deployment identity and application
+image, validates the owned Service identity/selector/HTTP port, requires unique
+nonempty Pod names and UIDs, and accepts only present nonnegative integer
+restart counts. Missing or malformed lifecycle evidence makes readiness fail;
+it is never replaced with zero.
 
 ### React
 Provides workload controls, live graphs, and analysis views.
@@ -435,8 +592,8 @@ API command starts. Knowledge synchronization remains a separate explicit
 mutation. The React header independently checks FastAPI liveness so a missing
 API is visible before the first workflow action.
 
-M18 replaces this disposable console with the final production-oriented client
-only after M17 accepts and freezes the backend. It keeps the two-column mental
+M18 replaced this disposable console with the final production-oriented client
+after M17 accepted and froze the backend. It keeps the two-column mental
 model while adding durable operation recovery, inference and validation,
 paired-quality evaluation, recommendation-effectiveness workflows, artifact
 history, and lineage navigation. The browser uses backend operation IDs across
@@ -449,6 +606,14 @@ reverse proxy, with runtime API configuration, accessibility, security headers,
 cache/version behavior, and external TLS/authentication integration documented.
 Kubernetes, Prometheus, Qdrant, and Ollama remain reachable only through
 FastAPI, never directly from the browser.
+
+The M18 build loads a non-cached `config.js` before its hashed application
+bundle. That file may set only the FastAPI base URL; an empty value preserves
+the preferred same-origin boundary. Static hosting applies the repository CSP
+and security headers, caches content-hashed assets immutably, and revalidates
+HTML while never embedding credentials. The deployment reverse proxy owns TLS,
+authentication, authorization, and routing for `/healthz`, `/readyz`, and
+`/api/v1`; the browser has no direct dependency credentials or service routes.
 
 ## Storage
 
@@ -476,5 +641,5 @@ No ClickHouse, crawler, or additional database.
 - Blocking external clients remain behind injectable component boundaries so
   offline verification does not require Kubernetes, Prometheus, Qdrant, Ollama,
   model downloads, or a browser.
-- M12–M17 backend contracts and verification must be accepted before M18 adds
-  the final frontend; M18 cannot become an alternate backend implementation.
+- M12–M17 backend contracts and verification were accepted before M18 added the
+  final frontend; M18 is not an alternate backend implementation.

@@ -81,12 +81,13 @@ collectors, replayable observations, deterministic analysis, canonical
 knowledge, Qdrant retrieval, validated LLM input, FastAPI, and a disposable
 testing interface.
 
-M12–M17 complete all backend, ML, retrieval, validation, controlled
-experimentation, lineage, API, and reliability work. M18 cannot begin until
-their acceptance criteria have verified evidence in `docs/PROGRESS.md`.
+M12–M17 completed all backend, ML, retrieval, validation, controlled
+experimentation, lineage, API, and reliability work. Their acceptance evidence
+is recorded in `docs/PROGRESS.md`.
 
-M18 replaces the disposable testing interface with the final
-production-oriented React experience over the accepted backend contracts.
+M18 replaced the disposable testing interface with the final
+production-oriented React experience over the accepted backend contracts and
+passed real-browser acceptance.
 
 ## Final Scope Boundary
 

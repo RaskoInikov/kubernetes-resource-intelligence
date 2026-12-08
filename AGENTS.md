@@ -13,16 +13,17 @@ Read only the documents relevant to the current task.
 
 ## Working process
 
-For each requested task:
+Work toward completing the current milestone, not merely its next intermediate
+artifact. Inspect the relevant code and source-of-truth documents, then combine
+routine implementation, debugging, testing, and documentation into one
+substantial task. Continue through successful intermediate steps without asking
+the user to restate commands, hashes, versions, or procedures already recorded
+in project files.
 
-1. Inspect relevant existing code and documentation.
-2. Identify the desired behavior and affected component boundaries.
-3. Implement the smallest complete change.
-4. Add or update tests for successful and failure behavior.
-5. Run relevant tests and static checks.
-6. Update documentation when behavior or interfaces change.
-7. Update docs/PROGRESS.md with verified results and remaining limitations.
-8. Report changes, verification results, and unresolved issues.
+Implement the smallest complete change, test successful and failure behavior,
+run checks proportional to the change, and update documentation only when
+behavior, interfaces, verified status, or limitations change. Update
+docs/PROGRESS.md for meaningful milestone progress, not every routine action.
 
 Do not mark unfinished or unverified functionality as complete.
 
@@ -30,8 +31,12 @@ Do not mark unfinished or unverified functionality as complete.
 
 Implement straightforward local tasks directly.
 
-For cross-component design changes, update the relevant design documents
-before implementation.
+For cross-component changes, consult the existing design first. Update design
+documents before implementation only when the accepted design or component
+boundary actually changes.
+
+Do not create a new plan, runner, checkpoint, versioned procedure, or approval
+gate when an existing implementation and safety boundary can be reused.
 
 If the requested change conflicts with an accepted architectural
 decision, explain the conflict rather than silently expanding scope.
@@ -45,6 +50,27 @@ or features.
 
 Preserve established interfaces unless their change is explicitly
 part of the requested task.
+
+Finish all authorized work before stopping. Stop only for a substantive
+blocker or a mandatory approval that has not been granted.
+
+## Instructions and approvals
+
+Treat short, human-readable user instructions as the default. Resolve exact
+technical identities, commands, hashes, versions, and execution details from
+validated repository files and immutable evidence instead of requiring the
+user to repeat them.
+
+Routine local development operations—including edits, offline tests,
+diagnostics, and starting or stopping project-owned local processes within an
+already authorized scope—do not require repeated confirmation.
+
+Preserve every hard approval boundary enforced by a contract, runner, or
+approved procedure. Never infer approval for Kubernetes mutations, experiments,
+external acquisition, irreversible operations, or a separately gated live
+stage. When approval is genuinely required, identify the blocked operation and
+request concise authorization; do not require the user to reproduce technical
+boilerplate that the project can validate itself.
 
 ## Data integrity
 
@@ -73,6 +99,11 @@ resources.
 
 Use pytest, Ruff, mypy, and frontend checks where applicable.
 
+Prefer focused checks while iterating. Run the complete mandatory suite at a
+milestone or acceptance boundary, or when the change could affect the whole
+repository. Do not repeat expensive full suites after documentation-only or
+mechanical changes unless an acceptance rule requires it.
+
 Use fake or recorded external responses for offline tests.
 
 Real-service verification must be clearly distinguished from
@@ -88,7 +119,15 @@ Record architectural decisions only when decisions actually change.
 
 Do not duplicate lengthy implementation logs across documents.
 
+Prefer updating an existing authoritative document over adding another status,
+checkpoint, or procedure document. Approval records and immutable evidence are
+created only when required by an existing safety contract.
+
 ## Completion
 
 Every completed task must leave the repository in a reproducible,
 documented, tested state.
+
+At handoff, report the milestone outcome, verification performed, and only the
+remaining substantive blockers. If a hard gate is next, ask for authorization
+in plain language rather than presenting a user-authored approval statement.

@@ -2668,6 +2668,7 @@ class ArtifactType(StrEnum):
     EFFECTIVENESS_PLAN = "effectiveness_plan"
     EFFECTIVENESS_TRIAL_MANIFEST = "effectiveness_trial_manifest"
     EFFECTIVENESS_REPORT = "effectiveness_report"
+    COMPATIBILITY_MANIFEST = "compatibility_manifest"
 
 
 class ArtifactValidationStatus(StrEnum):
@@ -3154,4 +3155,453 @@ class ApiReadinessResponse(ContractModel):
         )
         if self.status is not expected:
             raise ValueError("aggregate readiness does not match dependency checks")
+        return self
+
+
+class AcceptanceCheckResult(StrEnum):
+    """Recorded outcome of one exact M17 acceptance check."""
+
+    PASSED = "passed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+    INCONCLUSIVE = "inconclusive"
+    UNVERIFIED = "unverified"
+
+
+class AcceptanceEvidenceClass(StrEnum):
+    """Provenance class for evidence cited by an acceptance check."""
+
+    FRESH_REAL = "fresh-real"
+    RETAINED_REAL = "retained-real"
+    RECORDED = "recorded"
+    MOCKED = "mocked"
+
+
+class AcceptanceDecision(StrEnum):
+    """Fail-closed aggregate backend acceptance decision."""
+
+    ACCEPTED = "accepted"
+    NOT_ACCEPTED = "not_accepted"
+
+
+class AcceptanceLimitationKind(StrEnum):
+    """Why an M17 limitation is retained in the report."""
+
+    KNOWN_HISTORICAL = "known_historical"
+    UNRESOLVED_RISK = "unresolved_risk"
+
+
+class AcceptanceArtifactEvidence(ContractModel):
+    """Digest-bound artifact cited by one M17 check or limitation."""
+
+    artifact_path: str = Field(min_length=1)
+    artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @field_validator("artifact_path")
+    @classmethod
+    def acceptance_artifact_path_is_contained(cls, value: str) -> str:
+        path = PurePosixPath(value)
+        if (
+            path.is_absolute()
+            or ".." in path.parts
+            or value in {"", "."}
+            or "\\" in value
+        ):
+            raise ValueError(
+                "acceptance artifact path must be contained and POSIX-safe"
+            )
+        return value
+
+
+class AcceptanceDependencyIdentity(ContractModel):
+    """Exact service, environment, model, image, or dataset identity."""
+
+    identity_type: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    name: str = Field(min_length=1, max_length=200)
+    version: str | None = Field(default=None, min_length=1, max_length=200)
+    sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class AcceptanceCheck(ContractModel):
+    """One mandatory or optional M17 check and its exact evidence."""
+
+    check_id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    criterion: str = Field(min_length=1, max_length=500)
+    mandatory: bool
+    result: AcceptanceCheckResult
+    evidence_class: AcceptanceEvidenceClass
+    commands: tuple[str, ...] = Field(min_length=1)
+    evidence: tuple[AcceptanceArtifactEvidence, ...] = ()
+    details: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("commands")
+    @classmethod
+    def acceptance_commands_are_explicit(
+        cls, value: tuple[str, ...]
+    ) -> tuple[str, ...]:
+        if any(not item.strip() for item in value):
+            raise ValueError("acceptance commands cannot be blank")
+        return value
+
+
+class AcceptanceCheckEvidence(ContractModel):
+    """Bounded immutable evidence for one attempted offline acceptance check."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    check_id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    started_at: datetime
+    ended_at: datetime
+    command: tuple[str, ...] = Field(min_length=1)
+    result: AcceptanceCheckResult
+    exit_code: int | None
+    stdout: str = Field(max_length=262_144)
+    stderr: str = Field(max_length=262_144)
+    stdout_bytes: int = Field(ge=0)
+    stderr_bytes: int = Field(ge=0)
+    stdout_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    stderr_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    output_truncated: bool = False
+
+    @field_validator("started_at", "ended_at")
+    @classmethod
+    def acceptance_evidence_timestamps_are_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            raise ValueError("acceptance evidence timestamps must include a timezone")
+        return value.astimezone(UTC)
+
+    @field_validator("command")
+    @classmethod
+    def acceptance_evidence_command_is_explicit(
+        cls, value: tuple[str, ...]
+    ) -> tuple[str, ...]:
+        if any(not item for item in value):
+            raise ValueError("acceptance evidence command arguments cannot be empty")
+        return value
+
+    @model_validator(mode="after")
+    def acceptance_evidence_is_consistent(self) -> "AcceptanceCheckEvidence":
+        if self.ended_at < self.started_at:
+            raise ValueError("acceptance evidence end cannot precede its start")
+        expected_exit = {
+            AcceptanceCheckResult.PASSED: self.exit_code == 0,
+            AcceptanceCheckResult.FAILED: self.exit_code is not None
+            and self.exit_code != 0,
+            AcceptanceCheckResult.UNVERIFIED: self.exit_code is None,
+            AcceptanceCheckResult.INCONCLUSIVE: True,
+            AcceptanceCheckResult.SKIPPED: False,
+        }
+        if not expected_exit[self.result]:
+            raise ValueError("acceptance evidence result and exit code disagree")
+        stdout = self.stdout.encode()
+        stderr = self.stderr.encode()
+        if self.output_truncated:
+            if self.stdout_bytes < len(stdout) or self.stderr_bytes < len(stderr):
+                raise ValueError("truncated output byte counts cannot shrink")
+        elif (
+            self.stdout_bytes != len(stdout)
+            or self.stderr_bytes != len(stderr)
+            or hashlib.sha256(stdout).hexdigest() != self.stdout_sha256
+            or hashlib.sha256(stderr).hexdigest() != self.stderr_sha256
+        ):
+            raise ValueError("acceptance evidence output digest does not match")
+        return self
+
+
+class AcceptanceLimitation(ContractModel):
+    """Known history or unresolved risk kept distinct from check results."""
+
+    limitation_id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    kind: AcceptanceLimitationKind
+    summary: str = Field(min_length=1, max_length=1000)
+    blocking: bool
+    related_check_ids: tuple[str, ...] = ()
+    evidence: tuple[AcceptanceArtifactEvidence, ...] = ()
+
+
+class AcceptanceReport(ContractModel):
+    """Versioned, fail-closed M17 backend acceptance report."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    suite_version: str = Field(pattern=r"^[0-9]+\.[0-9]+\.[0-9]+$")
+    report_id: str
+    started_at: datetime
+    ended_at: datetime
+    environment: dict[str, str] = Field(min_length=1)
+    dependencies: tuple[AcceptanceDependencyIdentity, ...] = Field(min_length=1)
+    contract_versions: dict[str, str] = Field(min_length=1)
+    checks: tuple[AcceptanceCheck, ...] = Field(min_length=1)
+    limitations: tuple[AcceptanceLimitation, ...] = ()
+    cleanup_status: VerificationStatus
+    decision: AcceptanceDecision
+
+    @field_validator("report_id")
+    @classmethod
+    def acceptance_report_id_is_safe(cls, value: str) -> str:
+        if OBSERVATION_ID_PATTERN.fullmatch(value) is None:
+            raise ValueError("acceptance report ID must be a lowercase DNS label")
+        return value
+
+    @field_validator("started_at", "ended_at")
+    @classmethod
+    def acceptance_timestamps_are_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            raise ValueError("acceptance timestamps must include a timezone")
+        return value.astimezone(UTC)
+
+    @model_validator(mode="after")
+    def acceptance_report_is_consistent(self) -> "AcceptanceReport":
+        if self.ended_at < self.started_at:
+            raise ValueError("acceptance end timestamp cannot precede its start")
+        check_ids = [item.check_id for item in self.checks]
+        if len(check_ids) != len(set(check_ids)):
+            raise ValueError("acceptance check IDs must be unique")
+        limitation_ids = [item.limitation_id for item in self.limitations]
+        if len(limitation_ids) != len(set(limitation_ids)):
+            raise ValueError("acceptance limitation IDs must be unique")
+        known_checks = set(check_ids)
+        if any(
+            not set(item.related_check_ids).issubset(known_checks)
+            for item in self.limitations
+        ):
+            raise ValueError("acceptance limitations must reference known checks")
+        identity_keys = [(item.identity_type, item.name) for item in self.dependencies]
+        if len(identity_keys) != len(set(identity_keys)):
+            raise ValueError("acceptance dependency identities must be unique")
+        if any(
+            not key.strip() or not value.strip()
+            for key, value in self.environment.items()
+        ):
+            raise ValueError("acceptance environment identities cannot be blank")
+        if any(
+            not key.strip() or not value.strip()
+            for key, value in self.contract_versions.items()
+        ):
+            raise ValueError("acceptance contract versions cannot be blank")
+        eligible = (
+            all(
+                not item.mandatory or item.result is AcceptanceCheckResult.PASSED
+                for item in self.checks
+            )
+            and self.cleanup_status is VerificationStatus.VERIFIED
+            and not any(item.blocking for item in self.limitations)
+        )
+        expected = (
+            AcceptanceDecision.ACCEPTED if eligible else AcceptanceDecision.NOT_ACCEPTED
+        )
+        if self.decision is not expected:
+            raise ValueError("acceptance decision does not match mandatory evidence")
+        return self
+
+
+class AcceptanceReportEnvelope(ContractModel):
+    """Integrity envelope for one immutable M17 acceptance report."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    report_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    report: AcceptanceReport
+
+    @model_validator(mode="after")
+    def acceptance_report_digest_matches(self) -> "AcceptanceReportEnvelope":
+        encoded = json.dumps(
+            self.report.model_dump(mode="json"),
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+        if hashlib.sha256(encoded).hexdigest() != self.report_sha256:
+            raise ValueError("acceptance report digest does not match")
+        return self
+
+
+class OpenApiOperationContract(ContractModel):
+    """One frozen path operation from the supported M17 OpenAPI document."""
+
+    path: str = Field(pattern=r"^/[^ ]*$")
+    method: Literal["DELETE", "GET", "PATCH", "POST", "PUT"]
+    operation_id: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+class OpenApiCompatibilityContract(ContractModel):
+    """Canonical identity and inspectable operation surface for the API."""
+
+    openapi_version: str = Field(min_length=1)
+    api_version: str = Field(min_length=1)
+    document_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    operations: tuple[OpenApiOperationContract, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def openapi_operations_are_unique_and_sorted(
+        self,
+    ) -> "OpenApiCompatibilityContract":
+        keys = [(item.path, item.method, item.operation_id) for item in self.operations]
+        if len(keys) != len(set(keys)) or keys != sorted(keys):
+            raise ValueError("OpenAPI operations must be unique and sorted")
+        return self
+
+
+class SupportedArtifactContract(ContractModel):
+    """Schema versions accepted for one immutable artifact family."""
+
+    artifact_type: ArtifactType
+    schema_versions: tuple[str, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def supported_artifact_versions_are_valid(self) -> "SupportedArtifactContract":
+        if self.artifact_type is ArtifactType.UNKNOWN:
+            raise ValueError("unknown artifacts cannot be supported")
+        if self.schema_versions != tuple(sorted(set(self.schema_versions))):
+            raise ValueError("artifact schema versions must be unique and sorted")
+        return self
+
+
+class RequiredCompatibilityArtifact(ContractModel):
+    """One exact immutable artifact required by the supported backend lineage."""
+
+    artifact_key: str = Field(min_length=3)
+    artifact_type: ArtifactType
+    schema_version: str = Field(min_length=1)
+    content_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class RequiredCompatibilityLineage(ContractModel):
+    """One exact valid child-to-parent edge required for compatibility."""
+
+    child_key: str = Field(min_length=3)
+    parent_key: str = Field(min_length=3)
+    relationship: LineageRelationship
+    digest_kind: ArtifactDigestKind
+    expected_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class HistoricalCompatibilityException(ContractModel):
+    """Exact nonblocking fingerprint for one retained historical graph issue."""
+
+    exception_id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    issue_code: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    artifact_key: str = Field(min_length=3)
+    message_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    rationale: str = Field(min_length=1, max_length=1000)
+    nonblocking: Literal[True] = True
+
+
+class CompatibilityManifest(ContractModel):
+    """Versioned M17 API and immutable-artifact compatibility boundary."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    manifest_version: str = Field(pattern=r"^[0-9]+\.[0-9]+\.[0-9]+$")
+    manifest_id: str
+    created_at: datetime
+    openapi: OpenApiCompatibilityContract
+    artifact_contracts: tuple[SupportedArtifactContract, ...] = Field(min_length=1)
+    required_artifacts: tuple[RequiredCompatibilityArtifact, ...] = Field(min_length=1)
+    required_lineage: tuple[RequiredCompatibilityLineage, ...] = Field(min_length=1)
+    historical_exceptions: tuple[HistoricalCompatibilityException, ...] = ()
+
+    @field_validator("manifest_id")
+    @classmethod
+    def compatibility_manifest_id_is_safe(cls, value: str) -> str:
+        if OBSERVATION_ID_PATTERN.fullmatch(value) is None:
+            raise ValueError("compatibility manifest ID must be a lowercase DNS label")
+        return value
+
+    @field_validator("created_at")
+    @classmethod
+    def compatibility_timestamp_is_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            raise ValueError("compatibility timestamp must include a timezone")
+        return value.astimezone(UTC)
+
+    @model_validator(mode="after")
+    def compatibility_manifest_is_consistent(self) -> "CompatibilityManifest":
+        artifact_types = [item.artifact_type for item in self.artifact_contracts]
+        if len(artifact_types) != len(set(artifact_types)) or artifact_types != sorted(
+            artifact_types, key=lambda item: item.value
+        ):
+            raise ValueError("supported artifact contracts must be unique and sorted")
+        artifacts = [item.artifact_key for item in self.required_artifacts]
+        if len(artifacts) != len(set(artifacts)) or artifacts != sorted(artifacts):
+            raise ValueError("required artifacts must be unique and sorted")
+        lineage_keys = [
+            (
+                item.child_key,
+                item.parent_key,
+                item.relationship.value,
+                item.digest_kind.value,
+                item.expected_sha256,
+            )
+            for item in self.required_lineage
+        ]
+        if len(lineage_keys) != len(set(lineage_keys)) or lineage_keys != sorted(
+            lineage_keys
+        ):
+            raise ValueError("required lineage must be unique and sorted")
+        artifact_set = set(artifacts)
+        if any(
+            item.child_key not in artifact_set or item.parent_key not in artifact_set
+            for item in self.required_lineage
+        ):
+            raise ValueError("required lineage endpoints must be required artifacts")
+        supported = {
+            item.artifact_type: set(item.schema_versions)
+            for item in self.artifact_contracts
+        }
+        if any(
+            item.schema_version not in supported.get(item.artifact_type, set())
+            for item in self.required_artifacts
+        ):
+            raise ValueError("required artifacts must use supported schema versions")
+        exception_ids = [item.exception_id for item in self.historical_exceptions]
+        fingerprints = [
+            (item.issue_code, item.artifact_key, item.message_sha256)
+            for item in self.historical_exceptions
+        ]
+        if len(exception_ids) != len(set(exception_ids)):
+            raise ValueError("historical exception IDs must be unique")
+        if len(fingerprints) != len(set(fingerprints)):
+            raise ValueError("historical exception fingerprints must be unique")
+        return self
+
+
+class CompatibilityManifestEnvelope(ContractModel):
+    """Canonical digest envelope for one immutable compatibility manifest."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest: CompatibilityManifest
+
+    @model_validator(mode="after")
+    def compatibility_manifest_digest_matches(
+        self,
+    ) -> "CompatibilityManifestEnvelope":
+        encoded = json.dumps(
+            self.manifest.model_dump(mode="json"),
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+        if hashlib.sha256(encoded).hexdigest() != self.manifest_sha256:
+            raise ValueError("compatibility manifest digest does not match")
+        return self
+
+
+class CompatibilityIssue(ContractModel):
+    """One fail-closed API, artifact, lineage, or exception mismatch."""
+
+    code: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    subject: str = Field(min_length=1)
+    message: str = Field(min_length=1)
+
+
+class CompatibilityValidationResult(ContractModel):
+    """Deterministic result of comparing current offline state to a manifest."""
+
+    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    manifest_id: str
+    manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    openapi_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    compatible: bool
+    issues: tuple[CompatibilityIssue, ...]
+
+    @model_validator(mode="after")
+    def compatibility_matches_issues(self) -> "CompatibilityValidationResult":
+        if self.compatible == bool(self.issues):
+            raise ValueError("compatibility status does not match issues")
         return self

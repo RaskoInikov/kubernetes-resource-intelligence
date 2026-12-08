@@ -12,22 +12,30 @@ import pytest
 from pydantic import ValidationError
 
 from kri.contracts import (
+    ApiReadinessResponse,
     ArtifactType,
     BackendOperation,
+    DependencyCheck,
     DependencyStatus,
+    OperationEnvelope,
+    OperationFailure,
     OperationProgress,
     OperationResultReference,
     OperationStatus,
+    OperationSubmitBase,
     OperationType,
 )
 from kri.operations import (
     DependencyReadiness,
+    OperationCancelledError,
     OperationCapacityError,
     OperationConflictError,
     OperationContext,
+    OperationError,
     OperationManager,
     OperationStore,
     OperationStoreError,
+    OperationTimedOutError,
     canonical_json_digest,
 )
 
@@ -412,3 +420,334 @@ def test_store_revalidates_model_copy_before_persistence(tmp_path: Path) -> None
     )
     with pytest.raises(OperationStoreError, match="invalid operation state"):
         OperationStore(tmp_path).create(invalid, {"value": 1})
+
+
+def test_operation_store_all_bounded_failure_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    oversized = OperationStore(tmp_path / "oversized")
+    monkeypatch.setattr("kri.operations.MAX_OPERATION_FILE_BYTES", 1)
+    with pytest.raises(OperationStoreError, match="size limit"):
+        oversized.create(
+            operation("operation-one", OperationStatus.QUEUED), {"value": 1}
+        )
+    monkeypatch.setattr("kri.operations.MAX_OPERATION_FILE_BYTES", 2 * 1024 * 1024)
+
+    store = OperationStore(tmp_path / "store")
+    value = operation("operation-one", OperationStatus.QUEUED)
+    store.create(value, {"value": 1})
+    with pytest.raises(OperationConflictError, match="already exists"):
+        store.create(value, {"value": 1})
+    with pytest.raises(OperationStoreError, match="does not exist"):
+        store.replace(operation("operation-missing", OperationStatus.QUEUED), {})
+    with pytest.raises(OperationStoreError, match="page size"):
+        store.list(page_size=0)
+    with pytest.raises(OperationStoreError, match="negative"):
+        store.list(cursor="-1")
+
+    outside = tmp_path / "outside.json"
+    outside.write_text("{}")
+    link = store.directory / "operation-link.json"
+    link.symlink_to(outside)
+    with pytest.raises(OperationStoreError, match="symlink"):
+        store.replace(operation("operation-link", OperationStatus.QUEUED), {})
+    with pytest.raises(OperationStoreError, match="symlink"):
+        store.envelopes()
+    link.unlink()
+
+    invalid = store.directory / "operation-invalid.json"
+    invalid.write_text("{")
+    with pytest.raises(OperationStoreError, match="invalid operation record"):
+        store.envelopes()
+    invalid.unlink()
+
+    large = store.directory / "operation-large.json"
+    large.write_bytes(b"xx")
+    monkeypatch.setattr("kri.operations.MAX_OPERATION_FILE_BYTES", 1)
+    with pytest.raises(OperationStoreError, match="size limit"):
+        store.load("operation-large")
+    with pytest.raises(OperationStoreError, match="size limit"):
+        store.envelopes()
+    monkeypatch.setattr("kri.operations.MAX_OPERATION_FILE_BYTES", 2 * 1024 * 1024)
+    large.unlink()
+    monkeypatch.setattr("kri.operations.MAX_OPERATION_FILES", 0)
+    with pytest.raises(OperationStoreError, match="file limit"):
+        store.envelopes()
+
+
+def test_operation_store_wraps_write_os_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = Path.open
+
+    def denied(self: Path, *args: Any, **kwargs: Any) -> Any:
+        if self.suffix == ".tmp":
+            raise PermissionError("read-only filesystem")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", denied)
+    with pytest.raises(OperationStoreError, match="read-only filesystem"):
+        OperationStore(tmp_path).create(
+            operation("operation-one", OperationStatus.QUEUED), {"value": 1}
+        )
+
+
+def test_operation_manager_guard_and_readiness_failure_paths(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="bounds"):
+        OperationManager(OperationStore(tmp_path), max_workers=0)
+    with pytest.raises(ValueError, match="probe"):
+        DependencyReadiness({})
+
+    manager = OperationManager(OperationStore(tmp_path / "manager"), clock=lambda: NOW)
+    with pytest.raises(OperationError, match="has not started"):
+        submit(manager)
+    with pytest.raises(ValueError, match="missing operation handlers"):
+        manager.start({})
+    manager.start(handlers(ImmediateHandler()))
+    manager.start(handlers(ImmediateHandler()))
+    with pytest.raises(OperationStoreError, match="must be an object"):
+        manager._payload_mapping([])
+    manager.clock = lambda: datetime(2026, 11, 15)
+    with pytest.raises(OperationError, match="naive"):
+        manager._now()
+    manager.shutdown()
+
+    store = OperationStore(tmp_path / "context")
+    store.create(operation("operation-one", OperationStatus.QUEUED), {"value": 1})
+    context = OperationContext(
+        store, "operation-one", lambda: NOW + timedelta(minutes=10)
+    )
+    with pytest.raises(OperationTimedOutError, match="deadline"):
+        context.checkpoint()
+    cancelled = operation(
+        "operation-cancelled", OperationStatus.RUNNING, cancel_requested=True
+    )
+    store.create(cancelled, {"value": 1})
+    with pytest.raises(OperationCancelledError, match="cancellation"):
+        OperationContext(store, "operation-cancelled", lambda: NOW).checkpoint()
+
+    with pytest.raises(OperationError, match="naive"):
+        DependencyReadiness(
+            {"ready": lambda: None}, clock=lambda: datetime(2026, 11, 15)
+        ).check()
+    ready = DependencyReadiness({"ready": lambda: None}, clock=lambda: NOW).check()
+    assert ready.status is DependencyStatus.READY
+
+
+def test_operation_history_capacity_and_terminal_cancel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = OperationStore(tmp_path)
+    store.create(operation("operation-one", OperationStatus.QUEUED), {"value": 1})
+    manager = OperationManager(store, clock=lambda: NOW)
+    manager.start(handlers(ImmediateHandler()))
+    wait_for(manager, "operation-one", {OperationStatus.SUCCEEDED})
+    terminal = manager.cancel("operation-one")
+    assert terminal.status is OperationStatus.SUCCEEDED
+    monkeypatch.setattr("kri.operations.MAX_OPERATION_FILES", 1)
+    with pytest.raises(OperationCapacityError, match="history capacity"):
+        submit(manager, "operation-two")
+    manager.shutdown()
+
+
+def test_execute_exception_and_already_terminal_paths(tmp_path: Path) -> None:
+    class TimeoutHandler(ImmediateHandler):
+        def execute(
+            self, payload: Mapping[str, Any], context: OperationContext
+        ) -> OperationResultReference:
+            raise OperationTimedOutError("stage deadline")
+
+    store = OperationStore(tmp_path / "timeout")
+    manager = OperationManager(store, clock=lambda: NOW)
+    manager.start(handlers(TimeoutHandler()))
+    submit(manager)
+    timed_out = wait_for(manager, "operation-one", {OperationStatus.TIMED_OUT})
+    assert timed_out.failure is not None
+    assert timed_out.failure.message == "stage deadline"
+    manager._execute("operation-one")
+    manager._terminal_from_exception("operation-one", cancelled=True)
+    manager.shutdown()
+
+    class EmptyFailureError(Exception):
+        def __str__(self) -> str:
+            return ""
+
+    manager = OperationManager(OperationStore(tmp_path / "empty"), clock=lambda: NOW)
+    manager.start(handlers(ImmediateHandler()))
+    queued = operation("operation-empty", OperationStatus.QUEUED)
+    manager.store.create(queued, {"value": 1})
+    manager._terminal_from_exception("operation-empty", failure=EmptyFailureError())
+    failed = manager.get("operation-empty")
+    assert failed.failure is not None
+    assert failed.failure.message == "EmptyFailureError"
+    manager.shutdown()
+
+
+def test_remaining_operation_control_flow_paths(tmp_path: Path) -> None:
+    missing = OperationStore(tmp_path / "missing")
+    with pytest.raises(OperationStoreError, match="does not exist"):
+        missing.load("operation-missing")
+
+    terminal_store = OperationStore(tmp_path / "terminal-start")
+    first = OperationManager(terminal_store, clock=lambda: NOW)
+    first.start(handlers(ImmediateHandler()))
+    submit(first)
+    wait_for(first, "operation-one", {OperationStatus.SUCCEEDED})
+    first.shutdown()
+    recovered = OperationManager(terminal_store, clock=lambda: NOW)
+    recovered.start(handlers(ImmediateHandler()))
+    assert recovered.list().total_count == 1
+    recovered.shutdown()
+
+    queued_store = OperationStore(tmp_path / "queued-cancel")
+    queued_store.create(
+        operation("operation-queued", OperationStatus.QUEUED, cancel_requested=True),
+        {"value": 1},
+    )
+    queued_manager = OperationManager(queued_store, clock=lambda: NOW)
+    queued_manager._execute("operation-queued")
+    assert queued_manager.get("operation-queued").status is OperationStatus.CANCELLED
+    queued_manager.shutdown()
+
+    no_future_store = OperationStore(tmp_path / "no-future")
+    no_future_store.create(
+        operation("operation-queued", OperationStatus.QUEUED), {"value": 1}
+    )
+    no_future_manager = OperationManager(no_future_store, clock=lambda: NOW)
+    no_future_manager._terminal_from_exception("operation-queued")
+    cancelled = no_future_manager.cancel("operation-queued")
+    assert cancelled.status is OperationStatus.CANCELLED
+    no_future_manager.shutdown()
+
+    requested_store = OperationStore(tmp_path / "already-requested")
+    requested_store.create(
+        operation("operation-running", OperationStatus.RUNNING, cancel_requested=True),
+        {"value": 1},
+    )
+    requested_manager = OperationManager(requested_store, clock=lambda: NOW)
+    unchanged = requested_manager.cancel("operation-running")
+    assert unchanged.cancel_requested_at == NOW
+    requested_manager.shutdown()
+
+    class TerminalizingHandler(ImmediateHandler):
+        def execute(
+            self, payload: Mapping[str, Any], context: OperationContext
+        ) -> OperationResultReference:
+            envelope = context.store.load_envelope(context.operation_id)
+            terminal = envelope.operation.model_copy(
+                update={
+                    "status": OperationStatus.CANCELLED,
+                    "ended_at": NOW,
+                    "progress": OperationProgress(
+                        completed=0, total=1, message="completed elsewhere"
+                    ),
+                    "revision": envelope.operation.revision + 1,
+                }
+            )
+            context.store.replace(terminal, envelope.request_payload)
+            return RESULT
+
+    final_store = OperationStore(tmp_path / "terminal-during-execute")
+    final_manager = OperationManager(final_store, clock=lambda: NOW)
+    final_manager.start(handlers(TerminalizingHandler()))
+    submit(final_manager)
+    assert (
+        wait_for(final_manager, "operation-one", {OperationStatus.CANCELLED}).result
+        is None
+    )
+    final_manager.shutdown()
+
+
+def test_operation_contract_all_lifecycle_and_digest_guards() -> None:
+    with pytest.raises(ValidationError, match="progress"):
+        OperationProgress(completed=2, total=1, message="invalid")
+    with pytest.raises(ValidationError, match="artifact ID"):
+        OperationResultReference(
+            artifact_type=ArtifactType.INFERENCE,
+            artifact_id="INVALID",
+            artifact_sha256="a" * 64,
+        )
+    with pytest.raises(ValidationError, match="operation IDs"):
+        OperationSubmitBase(operation_id="INVALID", idempotency_key="valid")
+
+    base = operation("operation-one", OperationStatus.QUEUED).model_dump(mode="json")
+
+    def invalid(message: str, **updates: object) -> None:
+        with pytest.raises(ValidationError, match=message):
+            BackendOperation.model_validate({**base, **updates})
+
+    invalid("operation IDs", operation_id="INVALID")
+    invalid("timezone", created_at=datetime(2026, 11, 15))
+    invalid(
+        "start before creation",
+        status="running",
+        started_at=(NOW - timedelta(seconds=1)).isoformat(),
+    )
+    invalid(
+        "end before",
+        status="cancelled",
+        ended_at=(NOW - timedelta(seconds=1)).isoformat(),
+    )
+    invalid(
+        "cancellation timestamp",
+        cancel_requested_at=(NOW - timedelta(seconds=1)).isoformat(),
+    )
+    invalid(
+        "cancellation timestamp",
+        status="cancelled",
+        ended_at=NOW.isoformat(),
+        cancel_requested_at=(NOW + timedelta(seconds=1)).isoformat(),
+    )
+    invalid("queued operation", started_at=NOW.isoformat())
+    invalid("running operation", status="running")
+    invalid(
+        "progress must be complete",
+        status="succeeded",
+        ended_at=NOW.isoformat(),
+        result=RESULT.model_dump(mode="json"),
+    )
+    invalid(
+        "failed operation",
+        status="failed",
+        ended_at=NOW.isoformat(),
+    )
+    invalid("terminal evidence", result=RESULT.model_dump(mode="json"))
+
+    value = operation("operation-one", OperationStatus.QUEUED)
+    with pytest.raises(ValidationError, match="payload must be an object"):
+        OperationEnvelope(
+            operation_sha256=canonical_json_digest(value.model_dump(mode="json")),
+            request_payload=[],
+            operation=value,
+        )
+    with pytest.raises(ValidationError, match="operation digest"):
+        OperationEnvelope(
+            operation_sha256="0" * 64,
+            request_payload={"value": 1},
+            operation=value,
+        )
+
+    with pytest.raises(ValidationError, match="readiness timestamp"):
+        DependencyCheck(
+            name="test",
+            status=DependencyStatus.READY,
+            checked_at=datetime(2026, 11, 15),
+            message="ready",
+        )
+    check = DependencyCheck(
+        name="test", status=DependencyStatus.READY, checked_at=NOW, message="ready"
+    )
+    with pytest.raises(ValidationError, match="aggregate readiness"):
+        ApiReadinessResponse(status=DependencyStatus.NOT_READY, checks=(check,))
+
+    failed = BackendOperation.model_validate(
+        {
+            **base,
+            "status": "failed",
+            "ended_at": NOW.isoformat(),
+            "failure": OperationFailure(code="failed", message="failed").model_dump(
+                mode="json"
+            ),
+        }
+    )
+    assert failed.status is OperationStatus.FAILED

@@ -207,3 +207,82 @@ export interface LLMInputSummary extends JsonObject {
   excerpt_count: number;
   package_sha256: string;
 }
+
+export interface ReadinessCheck {
+  name: string;
+  status: "ready" | "not_ready";
+  checked_at: string;
+  message: string;
+}
+
+export interface ApiReadinessResponse extends JsonObject {
+  schema_version: "1.0";
+  status: "ready" | "not_ready";
+  checks: ReadinessCheck[];
+}
+
+export type OperationType = "inference" | "quality_evaluation" | "effectiveness_evaluation";
+export type OperationStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "timed_out";
+
+export interface BackendOperation extends JsonObject {
+  schema_version: "1.0";
+  operation_id: string;
+  idempotency_key: string;
+  operation_type: OperationType;
+  status: OperationStatus;
+  created_at: string;
+  started_at: string | null;
+  ended_at: string | null;
+  deadline_at: string;
+  timeout_seconds: number;
+  progress: { completed: number; total: number; message: string };
+  cancel_requested_at: string | null;
+  recovery_count: number;
+  revision: number;
+  result: { artifact_type: string; artifact_id: string; artifact_sha256: string } | null;
+  failure: { code: string; message: string } | null;
+}
+
+export interface OperationPage extends JsonObject {
+  operations: BackendOperation[];
+  next_cursor: string | null;
+}
+
+export interface ArtifactEntry extends JsonObject {
+  artifact_key: string;
+  root_id: string;
+  relative_path: string;
+  artifact_type: string;
+  artifact_id: string;
+  schema_version: string | null;
+  created_at: string | null;
+  status: string | null;
+  validation_status: "valid" | "invalid" | "unsupported";
+  content_sha256: string;
+  validation_error: string | null;
+}
+
+export interface ArtifactPage extends JsonObject {
+  entries: ArtifactEntry[];
+  next_cursor: string | null;
+}
+
+export interface ArtifactInspection extends JsonObject {
+  entry: ArtifactEntry;
+  content: unknown;
+}
+
+export interface LineageGraph extends JsonObject {
+  catalog_id: string;
+  source_scan_sha256: string;
+  node_keys: string[];
+  edges: Array<{ child_key: string; parent_key: string | null; relationship: string; validation_status: string }>;
+  issues: Array<{ code: string; message: string; artifact_key: string | null; related_artifact_key: string | null }>;
+  valid: boolean;
+}
+
+export interface LineageTraversal extends JsonObject {
+  start_key: string;
+  direction: "ancestors" | "descendants";
+  node_keys: string[];
+}

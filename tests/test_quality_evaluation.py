@@ -18,6 +18,7 @@ from kri.contracts import (
     LLMQualityDataset,
     LLMQualityDatasetEnvelope,
     LLMQualityEvaluationEnvelope,
+    QualityEvaluationRequest,
     QualityOutcome,
     RAGMode,
 )
@@ -40,6 +41,16 @@ from tests.test_inference import (
 )
 
 NOW = datetime(2026, 11, 5, tzinfo=UTC)
+
+
+def test_quality_request_rejects_unsafe_evaluation_id() -> None:
+    with pytest.raises(ValidationError, match="evaluation ID"):
+        QualityEvaluationRequest(
+            evaluation_id="INVALID",
+            dataset=dataset_envelope(),
+            evidence_class="offline-recorded",
+            environment={"source": "test"},
+        )
 
 
 def quality_case() -> LLMQualityCase:

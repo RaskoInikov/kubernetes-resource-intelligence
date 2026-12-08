@@ -1,10 +1,811 @@
 # Project Progress
 
 ## Current milestone
-M16 — Complete FastAPI backend workflow integration (offline implementation
-complete; real dependency readiness remains opt-in and unverified)
+M18 — Final production-oriented React UI (complete and accepted)
 
 ## Completed
+- The explicitly authorized M18 V2 real-browser acceptance passed on
+  2026-12-01. Firefox 158 exercised the optimized build with exact JS/CSS
+  identities `8eb32bd0...` / `0aa82673...` through the same-origin FastAPI
+  routes. The single approved mixed-mode Job ran at 10 requests/second,
+  concurrency 4, for 60 seconds using the corrected cached image and retained a
+  schema-1.1 terminal summary: 597 completed requests, 596 successes, zero
+  request failures, one timeout, zero stuck workers, and exit code 0. Both
+  application Pods remained 2/2 Ready at their captured restart count of 5;
+  Deployment and Service UIDs/resource versions did not change.
+- The browser then verified all six readiness checks, 66 Prometheus source
+  series, a 2,744-sample/66-series observation, deterministic analysis with 25
+  statistics, three conditions, and one unapplied recommendation, one RAG
+  query, a validated LLM input, a successful durable effectiveness operation,
+  exact artifact inspection, and four-node ancestry. The corrected persistence
+  path produced valid observation→analysis→operational-evidence→LLM-input
+  edges with matching digests and no V2 lineage issue. Cleanup removed only the
+  owned Job, stopped every owned process and dependency, and left ports 4173,
+  6334, 8000, 9090, and 9222 free. The immutable PASS record is
+  `evaluation/m18-browser-acceptance-20261201-v2.json` (SHA-256
+  `a827181a...`) and the full-page screenshot is
+  `evaluation/m18-browser-acceptance-20261201-v2.png` (SHA-256
+  `976bda6a...`). M18 is accepted; the V1 STOP remains unchanged.
+- The explicitly authorized M18 browser acceptance ran exactly one bounded
+  mixed-mode Job on 2026-11-30 at 10 requests/second, concurrency 4, for 60
+  seconds. Firefox 158 exercised the exact optimized build through same-origin
+  FastAPI routes. Readiness (6/6), workload read (2/2), 66 Prometheus source
+  series, a 2,814-sample/66-series observation, deterministic analysis (25
+  statistics, two conditions, one recommendation), RAG, validated LLM input,
+  a successful durable effectiveness operation, valid artifact inspection,
+  and three-node lineage ancestry all passed. The create-only STOP evidence is
+  `evaluation/m18-browser-acceptance-20261130-v1.json` (SHA-256 `cb9f19a8...`)
+  and its full-page screenshot is `evaluation/m18-browser-acceptance-20261130-v1.png`
+  (SHA-256 `6989f35a...`).
+- That run correctly stopped rather than accepting incomplete lifecycle
+  evidence. Kubernetes reported the owned Job succeeded and its container
+  exited 0, but the retained cached image produced neither stdout nor the
+  required termination-log `LoadExecutionSummary`; the API therefore returned
+  `succeeded Job has no load execution summary`. The current source emits the
+  same JSON to both destinations, so this is stale runtime-image behavior, not
+  a browser or reconciliation-policy defect. No retry ran. Cleanup deleted
+  only `kri-load-m18-browser-load-20261130-v1`, stopped all acceptance-owned
+  processes and dependencies, and left ports 4173, 8000, 9090, 6334, and 9222
+  free. Deployment/Service identities remain intact; both original Pod UIDs
+  are ready with restart counts unchanged at 4 and 4.
+- A corrected local image was initially built without loading it into Kubernetes
+  or running traffic: `kri-workload:m18-summary-20261130`, image ID
+  `sha256:7a608b49...`, binds current `load.py` SHA-256 `33b1e5a4...`.
+  A network-disabled container check produced identical schema-1.1 JSON on
+  stdout and `/tmp/summary` with exit code 0. The failed Job used the older
+  kind-cached image ID `sha256:ad6d70e9...`. The corrected image was later
+  loaded and exercised only by the explicitly authorized V2 acceptance recorded
+  above; this pre-acceptance verification did not itself authorize a rerun.
+- The explicitly authorized M17 V7 bounded session passed D1, G1, G2, and G3
+  on 2026-11-29. Its immutable report decision is `accepted`; all 12 mandatory
+  checks passed and cleanup is verified. Canonical evidence SHA-256 identities
+  are G1 `9965ed56...`, G2 `930d350b...`, G3 `7ab04831...`, and report
+  `0679776c...`; the report file SHA-256 is `c1041c34...`. Independent storage
+  validation confirmed exact gate chaining and session authorization binding.
+  Ports 8000, 18017, 9090, and 6334 are free, no owned processes remain, and
+  the retained Qdrant container is stopped. V5/V6 STOP evidence remains
+  immutable. M17 is accepted and its backend contracts are frozen for M18.
+- M18 now extends the two-column React workspace with dependency-specific
+  readiness, durable inference/paired-quality/effectiveness operations,
+  refresh recovery through bounded stored operation IDs, progress and safe
+  cancellation, immutable artifact inspection, validation state, and bounded
+  lineage traversal. Kubernetes and load mutations require an exact-scope
+  confirmation and the backend mutation-approval header. The browser performs
+  no analysis, retrieval, validation, or service access itself. Runtime API
+  configuration, same-origin routing, CSP/security headers, cache behavior,
+  version display, and external TLS/auth boundaries are included in the static
+  build. Seventeen component/API tests, TypeScript checking, and the optimized
+  Vite build pass. Headless Firefox rendered that bundle at desktop and mobile
+  viewports from a temporary loopback-only static server, which was then
+  stopped. The emitted JS/CSS SHA-256 identities are `8eb32bd0...` and
+  `0aa82673...`. This was the pre-acceptance implementation result; the later
+  service-backed V2 PASS is recorded at the top of this section.
+- M17 V5 consolidates D1→G1→G2→G3 into the existing real-acceptance runner
+  under one strict `AcceptanceSessionApproval`. The coordinator derives
+  create-only per-stage records only after actual PASS evidence exists, binds
+  G2/G3 to the exact preceding canonical hashes, prevents later stages after
+  any STOP, and performs ownership-bound cleanup without retry. The session
+  plan and both runner identities are frozen; output slots are unused. Eighty-
+  five focused integration/failure tests, Ruff, strict mypy, CLI validation,
+  and `git diff --check` pass. No live session action ran.
+- V4 G2 stopped fail-closed at `rag_read` with bounded canonical/file evidence
+  `d97fca32...` / `07e2546f...`; no later G2 action or G3 ran. The recovery API
+  had omitted the admitted FastEmbed cache environment, attempted upstream
+  resolution, timed out, and exposed a missing exception-path cleanup. The
+  acceptance runner now pins the admitted cache, forces Hugging Face and
+  Transformers offline mode, and always stops the non-G1 API in `finally`.
+  Ownership-bound D1/API cleanup completed and all four ports are free. The A2
+  five-file cache still validates unchanged. Focused tests, Ruff, strict mypy,
+  offline D1 preflight, and `git diff --check` pass; a fresh create-only D1
+  session is prepared under the unchanged procedure and awaits approval.
+- V4 G1 passed all eight bounded readiness actions with canonical/file SHA-256
+  `2f5f2a1b...` / `9bc54513...`. The acceptance-owned API process was removed,
+  fresh D1 ownership remains valid, and the create-only G2 slots are unused.
+- Fresh D1 restoration passed with canonical/file SHA-256 `41983506...` /
+  `76c8a94f...`; its owned Prometheus port-forward and retained Qdrant container
+  are live on loopback ports 9090 and 6334. Recovery plan V4 preserves the
+  complete V1–V3 and expired-D1 history, binds the fresh D1 identities, reuses
+  the unchanged acceptance runner and gate actions, and has an unused
+  create-only root. Frozen-evidence and live-ownership validation pass; V4 G1
+  remains a separate mandatory approval.
+- The approved V3 G2 preflight failed closed before creating G2 approval or
+  evidence because the D1-owned Prometheus PID had exited; the retained Qdrant
+  container had also exited and both loopback ports were free. No G2 action
+  ran. The existing D1 runner now targets fresh create-only 2026-11-29 session
+  identities under the unchanged restoration procedure and scope. Its focused
+  tests, Ruff, strict mypy, offline preflight, historical D1 digest checks, and
+  `git diff --check` pass. A new D1 execution requires separate approval; after
+  it passes, acceptance must use a fresh plan binding and G1 chain rather than
+  weakening or rewriting the immutable V3 evidence.
+- V3 G1 passed its one-shot bounded readiness gate with canonical/file SHA-256
+  `cc0ab728...` / `e7537ebb...`. All eight ordered checks passed, the owned API
+  process was stopped, and the D1-owned Prometheus and Qdrant dependencies still
+  satisfy their recorded ownership and readiness constraints. G2 remains a
+  separate mandatory approval gate.
+- D1 dependency restoration passed with canonical/file SHA-256
+  `d1584165...` / `1bcd91ff...`. One owned Prometheus port-forward and the
+  retained Qdrant container are running with exact PID/start, Kubernetes,
+  collection, and cleanup obligations recorded. The existing real-acceptance
+  runner is now rebound to the frozen V3 plan, Q1/D1 evidence, loopback URLs,
+  fresh contained root, and ownership-bound G3 dependency cleanup while
+  preserving V1/V2 evidence. All 833 offline tests pass with 100% statement and
+  branch coverage; Ruff and strict mypy pass.
+- Verification-only Q1 V3 passed with canonical/file SHA-256
+  `130339969...` / `e02b55bc...`: it revalidated the exact 26-point target and
+  unchanged M6 collection without synchronization, then verified owned Qdrant
+  cleanup. The D1 dependency-restoration runner and checkpoint are now bound to
+  that evidence; focused offline pass/STOP, cleanup, lineage, and direct-CLI
+  tests pass. D1 remains unexecuted pending its separate approval.
+- The approved Q1 synchronization STOP diagnostic initialized the admitted
+  FastEmbed cache once offline without embeddings and read back the retained
+  Qdrant data. It proved `kubernetes_knowledge` is the exact 384-dimensional,
+  Cosine, 26-point snapshot (`38fe34be...`) and the protected M6 snapshot is
+  unchanged (`efe659a2...`), with owned-container cleanup verified. Root cause
+  was an incomplete strict `SyncSummary` adapter rejecting valid extra fields
+  from `KnowledgeIndexSummary`; the adapter now matches the versioned M7
+  contract. Verification-only Q1 V3 is runner-bound and approval-ready; it
+  cannot synchronize or mutate Qdrant. All 826 tests pass at 100% statement and
+  branch coverage, and repository Ruff checks pass; focused strict mypy passes
+  for the changed implementation.
+- M17 now defines schema-1.0 acceptance checks, evidence references, dependency
+  identities, limitations, reports, and canonical-digest envelopes. Mandatory
+  failures, skipped/inconclusive results, and unverified checks remain explicit;
+  known historical limitations and unresolved risks are separate records and
+  cannot repair a failed check. The contract permits `accepted` only when every
+  mandatory check passed, cleanup is verified, and no limitation is blocking.
+- Acceptance reports use bounded create-only filesystem persistence with safe
+  IDs, canonical digest validation, atomic hard-link creation, file and
+  directory fsync, duplicate rejection, symlink rejection, and a two-MiB size
+  limit. This storage boundary does not run acceptance checks or contact any
+  external service.
+- Fifteen focused acceptance contract/store tests reach 100% statement and
+  branch coverage for the new persistence module. All 462 offline tests,
+  repository Ruff formatting/lint, strict mypy for 60 source files, and
+  `git diff --check` pass. No acceptance suite, inference, external service,
+  Kubernetes access, traffic, or experiment ran, and no acceptance report was
+  created.
+- M17 compatibility manifest 1.0.0 freezes the complete canonical OpenAPI 3.1
+  document and its 37 path/method/operation IDs, 14 supported immutable artifact
+  families, 23 exact required artifacts, and 21 digest-bound M13/M14 lineage
+  edges. Its envelope SHA-256 is
+  `8bd7a05c971b5add2c26a9e36dd6863d1c9bfd7387405697a662849e43fd4ab2`.
+  The M15 catalog recognizes the manifest as its own valid artifact type.
+- Fifteen retained graph issues are explicit nonblocking historical exceptions
+  bound by exact code, artifact key, and message digest. Pure offline validation
+  rejects OpenAPI/version/operation drift, unsupported valid artifact schemas,
+  missing or changed required artifacts/edges, new lineage issues, and changed
+  or disappearing exceptions. Ten focused compatibility tests provide 100%
+  statement and branch coverage for the validator. All 472 offline tests,
+  repository Ruff formatting/lint, strict mypy for 62 source files, and
+  `git diff --check` pass. No acceptance suite, external service, inference,
+  Kubernetes access, traffic, or experiment ran.
+- The M17 offline harness now executes a fixed no-shell allowlist for repository
+  formatting, linting, strict typing, branch-covered tests, retained-artifact
+  replay, deterministic evaluation, offline reliability, and diff integrity,
+  followed by in-process compatibility validation. Every attempted check gets
+  bounded create-only evidence, failures do not short-circuit later checks, and
+  the canonical-digest `AcceptanceReport` is stored only after all criteria have
+  a result. The CLI also lists every non-passing mandatory criterion.
+- Offline reports fail closed: complete backend-safety, real-service, and real
+  cleanup criteria remain mandatory `unverified` entries, cleanup remains
+  `not_verified`, and the decision remains `not_accepted`. Eleven focused
+  harness tests cover the launcher and harness behavior; all 483 offline tests,
+  repository Ruff formatting/lint, strict mypy for 65 source files, and
+  `git diff --check` pass.
+- Offline report `m17-offline-20261118-01` was stored immutably with canonical
+  report SHA-256
+  `e61607c2f59aac3e169fc66660c05f9686490b18ea49c46289d41c69d54c3847`.
+  Its decision is `not_accepted`: all 482 tests passed during its full-suite
+  check, but aggregate coverage was 96.41% against the mandatory 100% threshold;
+  backend safety, real services, and cleanup remain unverified. No external
+  service, Kubernetes access, inference, traffic, mutation, or experiment ran.
+- The documented M17 Make target now launches through the project
+  `.venv/bin/python` by default, with an explicit `M17_PYTHON` override for an
+  equivalently configured environment. A dry-run regression test verifies the
+  exact command without starting acceptance or creating evidence; acceptance
+  criteria and the fail-closed report policy are unchanged.
+- Twenty-nine focused offline cases now cover the previously missed M16-M17
+  operation lifecycle, API reconciliation/readiness/error, artifact scan and
+  lineage, contract rejection, M14 stabilization, and immutable-store failure
+  paths. The unchanged repository threshold passes with all 6,897 statements
+  and 2,024 branches covered by 512 tests. No production behavior or coverage
+  setting changed, and no external service or Kubernetes resource was accessed.
+- M17 backend safety is now an explicit recorded offline acceptance command.
+  The ASGI boundary rejects malformed lengths and bodies over 1 MiB before
+  component logic, preserves a same-origin CORS default, redacts recognized
+  credentials from public error text and captured acceptance evidence, and
+  requires `X-KRI-Mutation-Approval: approved` on all four Kubernetes mutation
+  routes. Focused tests also prove the kubectl cleanup client rejects foreign
+  namespaces, Jobs, and other resources before subprocess execution. The
+  immutable compatibility manifest 1.0.0 remains unchanged; manifest 1.1.0
+  freezes the approval-header OpenAPI contract with envelope SHA-256
+  `c1f760c47e34edb459426205f4719b4a8e0f70dcf24df55298a5bb282bfb9a62`.
+  Real-service execution and cleanup remain separate mandatory unverified
+  checks, so offline safety success cannot produce an accepted decision. All
+  526 offline tests pass with 100% statement and branch coverage; Ruff format
+  and lint, strict mypy for 67 source files, and `git diff --check` pass. No
+  external service, Kubernetes access, traffic, mutation, or experiment ran,
+  and no acceptance report was created.
+- Fresh immutable offline report `m17-offline-20261119-01` was created against
+  compatibility manifest 1.1.0 and validated with report SHA-256
+  `80b6b6d4451a85a7fd3f4cbbf99b2a8a52f335c5a4c610dbff8a222b19e6db60`;
+  all ten referenced evidence artifacts pass their schema and SHA-256 checks.
+  Formatting, linting, strict typing, artifact replay, deterministic evaluation,
+  offline reliability, backend safety, repository integrity, and compatibility
+  passed. The decision remains correctly `not_accepted`: the branch-covered
+  suite recorded 100% statement/branch coverage but failed one Makefile dry-run
+  assertion because nested GNU Make added directory-enter/leave lines, while
+  the real-service and real-cleanup checks remain `unverified` and cleanup is
+  `not_verified`. No external service, Kubernetes access, traffic, mutation, or
+  experiment ran.
+- The nested-Make dry-run regression from that immutable report is fixed without
+  changing the Make target, interpreter selection, or any acceptance criterion.
+  The offline subprocess boundary now removes only inherited GNU Make recursion
+  variables before starting allowlisted checks, preventing directory-enter and
+  directory-leave chatter while preserving the exact configured Python command.
+  A simulated nested-Make invocation passes the focused target assertion; all
+  36 focused safety/harness/compatibility tests and all 526 offline tests pass
+  with 100% statement and branch coverage. Ruff, strict mypy, and diff checks
+  pass, with no external-service access or new acceptance report.
+- Fresh immutable offline report `m17-offline-20261119-02` validates the fix and
+  supersedes the prior offline failure without rewriting it. Its canonical
+  report SHA-256 is
+  `8fff872bdd0ca3f1d65bfa3c845b6ce31e801917924b16cfa751d2bcc8bcc091`;
+  all ten referenced evidence artifacts pass schema and digest validation, and
+  every offline criterion passed: formatting, linting, strict typing, 100%
+  statement/branch coverage, retained-artifact replay, deterministic evaluation,
+  offline reliability, backend safety, repository integrity, and compatibility
+  manifest 1.1.0. The decision remains correctly `not_accepted` only because
+  `real_service_suite` and `real_cleanup` are unverified and cleanup remains
+  `not_verified`. No external service, Kubernetes access, traffic, mutation,
+  inference, or experiment ran.
+- The minimal M17 real-service plan is prepared but unapproved and unexecuted in
+  `docs/M17_REAL_SERVICE_ACCEPTANCE_PLAN_V1.md`. Plan
+  `m17-real-service-acceptance-20261119-v1` has file SHA-256
+  `8bf6ffedd5374a4ccbf1daaac4459a7c95f1f4d658ca9738fe2dd8a7873edd8d`.
+  It pins the passing offline report, compatibility manifest 1.1.0, retained
+  M12/M13/M14 evidence, and one retained effectiveness result for a contained
+  recovery check. Separate G1/G2/G3 approvals cover read-only readiness,
+  loopback API plus filesystem-only recovery, and cleanup/report validation.
+  It authorizes no Kubernetes/Qdrant mutation, load traffic, new observation,
+  evaluation, or inference, and requires a reviewed offline-tested runner before
+  live execution. Plan validation rechecked every pinned digest; no service was
+  contacted and no acceptance action ran.
+- The minimal plan-bound M17 real-service runner is now implemented without
+  changing the immutable plan (SHA-256 `8bf6ffed...`). Strict schema-1.0
+  approvals independently gate G1/G2/G3, with G2 bound to G1 and G3 bound to
+  both earlier evidence digests. The runner revalidates every frozen artifact
+  and the passing offline report before a fixed ordered action allowlist,
+  permits only loopback API calls, explicit read-only dependency probes, and
+  fixed Kubernetes GETs, and cannot send the mutation-approval header. Bounded
+  redacted evidence and the final report are create-only below
+  `.kri-state/acceptance-real/m17-real-service-acceptance-20261119-v1/`.
+  Cleanup may run after a stopped G2, but the failed real-service criterion
+  remains mandatory and the report remains `not_accepted`. Thirty-four focused
+  offline cases cover approval/evidence chaining, pass/stop/report behavior,
+  frozen-digest failures, loopback and kubectl allowlists, response bounds,
+  contained state, and process ownership; the orchestration module retains 100%
+  statement and branch coverage. All 560 offline tests pass with 100% coverage;
+  Ruff format/lint and strict mypy for 71 source files also pass. No external
+  service, Kubernetes access, traffic, mutation, inference, experiment,
+  approval, or real evidence run occurred.
+- A local-only G1 approval checkpoint audit was prepared at
+  `docs/M17_G1_APPROVAL_CHECKPOINT_V1.md` without invoking the runner or any
+  dependency. Frozen plan/evidence validation passes and the exact prospective
+  read-only call set, dependency identities, evidence schema, and stop
+  conditions are recorded. The checkpoint is `STOP`, not approvable: the live
+  adapter currently marks workload identities as matching without validating
+  the returned image/Service identity, and it does not make a missing Pod
+  restart count fail G1. Both contradict explicit plan stop conditions and
+  require focused offline fixes before any approval or external access.
+- The two G1 enforcement gaps found by that checkpoint are fixed offline.
+  `identities_match` now validates the configured context/namespace, exact
+  Deployment UID/name/ownership labels, the single `application` container's
+  pinned configured image, and the Service name/namespace/nonempty UID and
+  cluster IP/ownership labels/selector/HTTP port. Pod names and UIDs must be
+  unique and nonempty; restart counts must be present nonnegative integers, with
+  booleans and strings rejected rather than coerced. Workload readiness also
+  requires every Pod Ready. Recorded-object regression cases cover valid state,
+  every identity/image/Service drift, missing/negative/wrong-type restarts, and
+  duplicate Pod identities without external access. The old STOP checkpoint is
+  marked superseded; it grants no approval and a fresh checkpoint is still
+  required. All 57 focused runner cases and all 583 offline repository tests
+  pass; aggregate statement/branch coverage remains 100%, and Ruff plus strict
+  mypy for 71 source files pass.
+- A superseding local-only G1 approval checkpoint is prepared at
+  `docs/M17_G1_APPROVAL_CHECKPOINT_V2.md`. The unchanged plan SHA-256, frozen
+  evidence/contracts, corrected identity/restart enforcement, all 57 focused
+  tests, configured dependency identities, and absence of plan-specific state
+  revalidated without invoking the runner or any dependency. V2 records the
+  exact ordered read-only call set, contained write paths, PASS evidence
+  requirements, mandatory stops, prohibitions, and approval sentence. Its
+  status is `READY FOR EXPLICIT G1 APPROVAL`; no approval artifact exists and no
+  external access or G1 action occurred.
+- M17 plan V1 G1 was explicitly approved and executed exactly once on
+  2026-11-19. Frozen evidence passed, but the first live read,
+  `GET http://127.0.0.1:8000/healthz`, returned connection refused. The runner
+  failed closed and persisted immutable STOP evidence with canonical SHA-256
+  `955a7982...` (file SHA-256 `9965a141...`); no completed live action or
+  Kubernetes baseline was fabricated. No Kubernetes, Prometheus, Qdrant, or
+  Ollama call, traffic, mutation, repair, retry, G2/G3 action, or operation-state
+  write occurred. The approval SHA-256 is `6a28b635...`; G2 evidence is absent.
+  Details are retained in `docs/M17_G1_READ_ONLY_RESULT_V1.md`. Plan V1 cannot
+  continue or rerun in place; the STOP evidence remains immutable.
+- M17 real-service plan V2 is prepared at
+  `docs/M17_REAL_SERVICE_ACCEPTANCE_PLAN_V2.md` with file SHA-256
+  `58134428bac8a17b11cf189ab61d9944377ca178902b12372cb2c7fb38557a57`.
+  Its only execution-policy change is a separately recorded P1 precondition,
+  included in future G1 approval, that starts exactly one repository-root
+  `.venv/bin/kri-api` process after fail-closed local operation-store and port
+  checks, then stops only that owned process after G1 PASS or STOP. The V1
+  plan, approval, STOP evidence, and result hashes are mandatory immutable V2
+  inputs; every G1–G3 mutation prohibition, evidence rule, approval boundary,
+  and cleanup condition remains in force. The exact future approval scope is
+  recorded in `docs/M17_G1_APPROVAL_CHECKPOINT_PLAN_V2.md` (file SHA-256
+  `2d8c06eaeab96b0a4aea3db59a7175eeb53eb261e0c923bcb9b73abe1a895aa9`).
+  The V2/P1 runner binding is now implemented offline. It requires the exact
+  plan digest, literal G1 P1 scope, and byte-identical V1 plan/approval/STOP
+  evidence/result; writes a separate create-only digest-bound P1 record; and
+  preserves the eight-action G1 sequence. Before process creation it rejects
+  an invalid `.venv/bin/kri-api` executable/shebang, missing repository roots,
+  an existing port-8000 listener or matching process, invalid/nonterminal
+  default operation state, or an existing P1 record. The listener must belong
+  only to the spawned PID/start identity. Cleanup runs after G1 returns or
+  raises, refuses PID reuse or command drift, and a cleanup/inventory failure
+  forces STOP. Seventy-one focused offline tests pass at 100% statement and
+  branch coverage for the core contract, including PASS/STOP cleanup and all
+  new fail-closed paths. The frozen pre-implementation checkpoint remains
+  byte-identical at the digest above. A fresh local-only ready checkpoint is
+  validated at `docs/M17_P1_G1_APPROVAL_CHECKPOINT_V2_READY.md`, file SHA-256
+  `a5f1e8f34a3e191f311003a170f23e123a26290352c9a1d5d6c0aa1390a0e875`.
+  It revalidated the exact V2 plan, literal approval scope, runner/source test
+  identities, P1 PID/listener ownership, cleanup-after-return-or-error paths,
+  all V1 immutable failure evidence, and the unchanged eight-action G1 order.
+  No V2 approval or state exists; no service, acceptance check, HTTP request,
+  Kubernetes access, or external dependency access occurred during either
+  implementation or checkpoint validation.
+- M17 plan V2 P1/G1 was explicitly approved and executed exactly once on
+  2026-11-24. P1 started one repository-root `.venv/bin/kri-api` process,
+  verified exclusive ownership of its loopback port-8000 listener, and passed.
+  G1 validated frozen evidence but stopped fail-closed on `HTTP Error 503:
+  Service Unavailable` during the fixed API health/readiness portion. The
+  exception left no completed action or observation sequence, so the exact
+  failing endpoint/dependency is not established and the remaining false
+  checks are fail-closed defaults rather than workload observations. G1 STOP
+  evidence has canonical SHA-256 `c0f24e99...` (file SHA-256 `90c959f5...`).
+  Mandatory owned-process cleanup then passed: PID `167490` exited and port
+  8000 had no listener. The P1 record has canonical SHA-256 `da56e8fb...`
+  (file SHA-256 `f0376f70...`), and the approval file SHA-256 is `deae81b8...`.
+  There was no retry, repair, G2/G3 action, acceptance workload, inference,
+  experiment, or Kubernetes mutation. V1 evidence stayed byte-identical.
+  Details are retained in `docs/M17_P1_G1_RESULT_V2.md`, file SHA-256
+  `99297936213964b9c54d85e3ee7f2543ce89464d6926bb0bbf744e1172801fb5`.
+  Plan V2 cannot continue or rerun in place.
+- The M17 V2 G1 503 was diagnosed offline from retained evidence and source.
+  The fixed prefix and route implementation prove that only
+  `api_readiness`/`GET /readyz` could have produced the retained HTTP 503:
+  `/healthz` is static process liveness, while `/readyz` explicitly returns 503
+  for aggregate dependency failure. Policy-1.0 discarded the partial action
+  sequence and response, so the specific failed dependency cannot be recovered
+  without a new authorized read. Forward-only STOP diagnostic policy 1.1 now
+  carries the completed action prefix and bounded ordered per-action outcomes
+  into fail-closed evidence, including a redacted exception and optional HTTP
+  status for the failed action; it never stores an HTTP response body or treats
+  the failed action as complete. Credential-named observation fields are also
+  redacted. All 599 offline tests pass with 100% statement and branch coverage;
+  repository Ruff and strict mypy for 71 source files pass. V1/V2 evidence and
+  result hashes remain unchanged, no gate or service was invoked, and no
+  Kubernetes access occurred. The diagnosis is recorded in
+  `docs/M17_V2_G1_503_DIAGNOSIS.md`, file SHA-256
+  `768bc1d5ffaae58662b49fcf779022d264fa884589e145feb228ed1c15022fd5`.
+- The complete FastAPI readiness failure surface and a minimal pre-acceptance
+  diagnostic are documented in
+  `docs/M17_READINESS_DIAGNOSTIC_PROCEDURE_V1.md`, file SHA-256
+  `c8371e7a2f6dc2cb00065e9d2e3eed2a817f83c9fdb85561ae9b38b8894c3a74`.
+  Any exception from Kubernetes collection, Prometheus readiness, Qdrant
+  readiness, Ollama model discovery, artifact/operation-store validation, or
+  knowledge-index metadata makes its independent check `not_ready`; any such
+  check makes `/readyz` return 503. Current sanitized configuration targets
+  `kind-kube-optimizer/payments`, local Prometheus/Qdrant/Ollama endpoints,
+  collection `kubernetes_knowledge`, and model `qwen3:4b`. Local-only inspection
+  found all three artifact roots accessible and the operation store valid and
+  empty; the configured model digest is absent, so `/readyz` does not enforce
+  the retained M12 digest even though the acceptance runner does. The prepared
+  D1 procedure requires fresh approval, one owned API process, one `/healthz`
+  and one bounded/redacted `/readyz` capture, mandatory process cleanup, and no
+  retry or repair. The procedure is now implemented but remains unapproved and
+  unexecuted. Schema-1.0 approval/evidence contracts bind the exact procedure
+  digest and literal D1 scope; evidence is 256-KiB bounded, digest-validating,
+  create-only, symlink-contained, and separate from acceptance state. The live
+  adapter reuses the proven PID/start-tick/listener ownership controls, disables
+  redirects, permits only one GET per exact endpoint with 64-KiB response caps,
+  validates the exact six-check contract, and always performs ownership-bound
+  cleanup. A valid 503 capture is diagnostic completion, never acceptance
+  success; partial calls, drift, malformed evidence, or cleanup uncertainty
+  stop fail-closed. Nineteen focused offline cases and all 618 repository tests
+  pass with 100% statement and branch coverage; Ruff and strict mypy for 75
+  files pass. No service, socket, external dependency, Kubernetes command, or
+  acceptance gate was accessed, no diagnostic approval/evidence was created,
+  and every V1/V2 evidence hash remains unchanged.
+- The M17 readiness diagnostic D1 checkpoint was prepared offline on
+  2026-11-24 for fresh diagnostic ID
+  `m17-readiness-diagnostic-20261124-v1`. In-memory approval-contract
+  validation, the runner's local D0 preflight, and its complete frozen-input
+  audit pass against procedure SHA-256 `c8371e7a...`; the prospective contained
+  root remains absent. The checkpoint fixes the one-process, two-request,
+  bounded/redacted six-check scope, create-only evidence identity, mandatory
+  PID/start-tick/listener cleanup, prohibitions, and exact approval sentence.
+  Focused offline tests, Ruff, strict mypy, and `git diff --check` pass. No
+  approval/evidence file was created, no service was started, no socket or
+  dependency was contacted, and D1 remains unapproved and unexecuted.
+- D1 for `m17-readiness-diagnostic-20261124-v1` was explicitly approved on
+  2026-11-24. Its create-only approval file validates at SHA-256
+  `707abf81997ea72f2d7be1a5de10032ce3f9c722eae789fbec162487d4367782`.
+  The exact documented runner command was invoked once and stopped before
+  runner initialization with `ModuleNotFoundError: No module named 'scripts'`:
+  direct script execution did not put the repository root on Python's import
+  path for its `scripts.run_m17_real_acceptance` import. No API process was
+  started, no `/healthz` or `/readyz` request occurred, and no diagnostic
+  evidence file was created. Post-STOP inspection found no matching API
+  process and no port-8000 listener; all frozen procedure, checkpoint, and
+  V1/V2 identities remain unchanged. The no-retry boundary was honored, so
+  this diagnostic ID must not be rerun or repaired in place.
+- The M17 readiness diagnostic direct-script bootstrap was corrected offline
+  on 2026-11-24. Package imports continue to use
+  `scripts.run_m17_real_acceptance`, while direct execution uses the sibling
+  module already available on the script directory's standard import path;
+  no `PYTHONPATH` override is required. A repository-root subprocess
+  regression removes `PYTHONPATH`, invokes the documented script and approval
+  argument with a deliberately absent approval, and proves it reaches the
+  expected fail-closed approval loader instead of the original
+  `ModuleNotFoundError`; it cannot start a service or diagnostic. All 619
+  offline tests pass with 100% statement and branch coverage, repository Ruff
+  and formatting pass, and strict mypy passes for 75 source files. The consumed
+  D1 approval remains byte-identical, its evidence path remains absent, and all
+  frozen procedure, checkpoint, and historical V1/V2 evidence identities are
+  unchanged. No service, diagnostic, HTTP request, external dependency, or
+  Kubernetes operation ran.
+- A fresh M17 D1 readiness checkpoint was prepared offline on 2026-11-24 for
+  diagnostic `m17-readiness-diagnostic-20261124-v2`, retaining unchanged
+  procedure SHA-256 `c8371e7a...` and binding corrected runner SHA-256
+  `d27af589...`. Checkpoint SHA-256 is
+  `60deeae3e7f650a0106a0ba4ea7b3ffcfd85bed36bd0c6e66e6723aea1582418`.
+  The exact repository-root direct CLI parses without `PYTHONPATH`; the
+  prospective approval contract, literal scope and sentence, local D0
+  preflight, cleanup controls, and complete frozen-input audit pass. Twenty
+  focused offline tests, Ruff, strict mypy, and `git diff --check` pass. The
+  fresh contained root remains absent, the consumed D1 approval and all V1/V2
+  identities remain byte-identical, and the consumed evidence path remains
+  absent. No approval was created, service started, diagnostic executed, HTTP
+  request sent, or external dependency accessed.
+- D1 diagnostic `m17-readiness-diagnostic-20261124-v2` was explicitly approved
+  and executed exactly once on 2026-11-24. The approval file SHA-256 is
+  `43b891bc40d6b171bdb661fbba83d3e2df2588e6d97bdac252ec83a143c165e4`.
+  The bounded capture completed: `/healthz` returned 200, `/readyz` returned
+  the permitted diagnostic 503, and all six schema-1.0 checks were retained.
+  Kubernetes, the configured Ollama model, and artifact stores were `ready`;
+  Prometheus and Qdrant reported connection refused, and `knowledge_index`
+  reported the corresponding Qdrant connection failure. Canonical evidence
+  SHA-256 is `7c4cb655ad6c9f289754132792df40ec7050a5d92838aba9f93f51b0744d0f93`
+  (file SHA-256
+  `ef44cf8a7cb29de1585fe380ee6ecb69f5fc4a906b617e8e1c23f448161f7482`).
+  Exact request counts were one health and one readiness request; messages are
+  bounded/redacted and there are no stop reasons. Owned PID `227801` and its
+  listener were removed, cleanup validation passed, and post-run inspection
+  found no matching process or port-8000 listener. No retry, repair,
+  acceptance gate, workload traffic, experiment, inference, or mutation ran;
+  all historical identities remain unchanged.
+- The M17 dependency restoration path was inspected read-only and documented
+  on 2026-11-24 in plan
+  `m17-readiness-dependency-restoration-20261124-v1`, SHA-256
+  `ad06da6892a4328e68b4abd86b39f29518f96ffe4a9ad5811275326913bb329e`.
+  Prometheus is healthy in-cluster at its existing Deployment, Service, and
+  endpoint; only the absent owned loopback port-forward blocks host access, and
+  its TSDB uses ephemeral `emptyDir` storage that M17 readiness need not
+  restore. The only retained Qdrant container is stopped, maps host port 6334
+  instead of configured port 6333, and mounts named volume
+  `kic_m6_qdrant_data`. A temporary read-only copy of that 369-MiB volume found
+  only `kubernetes_incident_knowledge_m6`, with incompatible 128-dimensional
+  cosine vectors, no aliases, no snapshots, and no `kubernetes_knowledge`
+  collection. Therefore a no-rebuild reuse path does not exist: the required
+  384-dimensional collection would need either a separately identified
+  compatible volume/snapshot or an explicitly approved create/synchronize
+  mutation. The plan separates GET-only revalidation, owned Prometheus access,
+  Qdrant endpoint/data resolution, bounded verification, and cleanup, but
+  stops before presenting any live gate as approval-ready. The temporary copy
+  was removed; no service/container was started, no port-forward or data write
+  occurred, and all historical evidence hashes remain unchanged.
+- A minimal missing-collection reconstruction plan was prepared offline on
+  2026-11-25 as `m17-qdrant-knowledge-reconstruction-20261125-v1`, SHA-256
+  `28c794f3aa4d8fbaaef9f08f05e51bf24ee6e91b2980911b6f1019ba428de1a9`.
+  The digest-bound M7 repository validates six immutable documents with two of
+  each required type; deterministic replay produces 26 unique chunks and UUIDv5
+  point IDs with aggregate identity digest `d3eac6e3...`. The M8 dataset
+  canonical digest remains `1e8d1530...`; all 18 judged chunk IDs resolve.
+  The index identity is schema 2.0, embedder 2.0,
+  `sentence-transformers/all-MiniLM-L6-v2`, 384/Cosine. Offline replay proves
+  state-idempotent sync and collection-scoped mutation, so the historical
+  128-dimensional `kubernetes_incident_knowledge_m6` collection remains outside
+  the target. The live plan permits one sync only, using the existing stopped
+  Qdrant container on its reconstruction-only port 6334, with pre/post complete
+  logical M6 digests and mandatory owned-container cleanup. Execution remains
+  blocked before approval because FastEmbed 0.9.1 resolves the model to
+  `Qdrant/all-MiniLM-L6-v2-onnx`, but that ONNX artifact is not cached and M7/M8
+  do not retain its binary digest. A separate gate must first freeze and acquire
+  the exact model revision/files; implicit download during the write gate is
+  prohibited. All 82 focused M6–M8 tests, Ruff, strict mypy, and
+  `git diff --check` pass. No model was loaded, service started, vector created,
+  Qdrant data written, or acceptance gate executed.
+- A separate FastEmbed model acquisition plan was prepared offline on
+  2026-11-25 as `m17-fastembed-model-acquisition-20261125-v1`, SHA-256
+  `6c67442889170cad5481e1a5d656f39e03cc0462352f4081308375e036bd7569`. It freezes the
+  FastEmbed 0.9.1 registry/runtime identities, the only eligible Hugging Face
+  repository and six-path allowlist, a dedicated repository-local staging and
+  final cache, strict cleanup boundaries, and separate R1 metadata, A1 staged
+  acquisition/digest capture, and A2 cache-admission/offline-load gates. The
+  required Qdrant ONNX snapshot is absent locally, and neither FastEmbed nor
+  retained M7/M8 evidence records its upstream commit or content SHA-256
+  values. Because ordinary Hub Git blob IDs are not universally SHA-256, the
+  plan remains fail-closed: R1 must resolve an exact revision, A1 must acquire
+  only that revision into isolation and freeze every file digest, and a new
+  manifest-bound approval is required before admission. No model or metadata
+  was downloaded, no model was loaded, no service or port was used, no
+  reconstruction ran, and historical evidence remains unchanged.
+- The exact prospective R1 scope for that plan was frozen offline on
+  2026-11-25 as checkpoint `m17-fastembed-r1-checkpoint-20261125-v1`, SHA-256
+  `71d6baa27247f167d3f0c1ef5ab97c2ac99922277bdc1442b64b31a56cdc066f`. It binds
+  one default-revision metadata resolution and one tree-metadata listing at
+  the returned commit for repository `Qdrant/all-MiniLM-L6-v2-onnx`, retains
+  only the six FastEmbed-permitted path records, permits one bounded
+  create-only identity record, and explicitly excludes content downloads,
+  caches, FastEmbed initialization, A1/A2, services, and reconstruction. The
+  checkpoint remains STOP rather than approval-ready: the frozen acquisition
+  plan requires a purpose-built, offline-tested R1 runner, but no such runner
+  or tests exist. An exact prospective approval sentence is retained only for
+  the fresh runner-bound checkpoint; it is not actionable from the STOP
+  checkpoint. Preparation contacted no external service and created no
+  model-acquisition state.
+- The minimal FastEmbed R1 metadata-resolution runner was implemented and
+  verified offline on 2026-11-25. The typed core
+  (`src/kri/model_acquisition.py`, SHA-256
+  `c1fc58bff1c619f1610789b72117cd6828bb43b446ae72025bbe5e3d95564809`)
+  accepts only the exact R1 approval/plan/repository/scope, rejects any
+  pre-existing staging/final/default cache, and stores one bounded canonical
+  digest envelope create-only at the exact evidence path. The direct runner
+  (`scripts/run_m17_fastembed_r1.py`, SHA-256
+  `9ba12c4d154dc1f9454a929ac255cc12848ef27e41ae697c25c2d05fe4c5630a`)
+  uses two no-redirect, no-retry standard-library JSON requests only: one
+  default-revision resolution and one tree listing pinned to the returned
+  40-hex commit. It retains exactly the six permitted path records, rejects
+  redirects, pagination, malformed or oversized responses, missing mandatory
+  paths, duplicate paths, and external-data candidates, and imports neither
+  FastEmbed nor its download client. All 48 focused tests pass with 100%
+  statement/branch coverage; the full offline suite passes with 667 tests and
+  repository-wide 100% statement/branch coverage. Ruff and strict mypy pass.
+  The frozen acquisition/reconstruction plans, prior STOP checkpoint, and D1
+  evidence retain their exact hashes; no external request, model download,
+  cache/evidence creation, FastEmbed initialization, A1, or A2 occurred. The
+  prior R1 checkpoint remains immutable and STOP; a fresh checkpoint must bind
+  these runner/test identities before approval.
+- A fresh runner-bound R1 approval checkpoint was prepared offline on
+  2026-11-25 as `m17-fastembed-r1-checkpoint-20261125-v2`, SHA-256
+  `6f9cc7a3b7f15027ba2d8f5bb58501aaff5e72a898944c404950219009aa80bc`.
+  It binds acquisition plan SHA-256 `6c674428...`, typed-core SHA-256
+  `c1fc58bf...`, runner SHA-256 `9ba12c4d...`, the exact two logical Hugging
+  Face metadata GETs, six retained path records, immutable commit requirement,
+  response/tree/evidence bounds, create-only paths, and explicit exclusion of
+  all content, cache, FastEmbed, A1/A2, service, and reconstruction operations.
+  The exact approval contract and sentence validated in memory; all 48 focused
+  tests again passed with 100% statement/branch coverage, Ruff, and strict
+  mypy. The V1 STOP checkpoint remains byte-identical. No external service was
+  contacted, no approval/evidence/cache state was created, and R1/A1/A2 remain
+  unexecuted pending exact approval.
+- Exact R1 approval was received and executed once on 2026-11-25 for plan
+  `m17-fastembed-model-acquisition-20261125-v1`. Approval file SHA-256 is
+  `dab44a4891872f2e0a9ad7697e7cc4be5249f4726f273bd8f28a36a738ec814b`.
+  The two bounded metadata operations passed and resolved immutable upstream
+  commit `d13954661f83248295ba75c1ed411eef3b7b936e`. Canonical evidence SHA-256 is
+  `adedbe9a3af6c5ac1ec6fdd184eb4d616a5d4e5d64c8ddeaff0f1825a0d50e7b`;
+  evidence-file SHA-256 is
+  `ff4dfe546097cf196ad1e2ab2db41cf09e455c09d46928aafdd2657345cd8c5f`.
+  The tree contained eight entries and no external-data candidate. All three
+  mandatory paths and optional `config.json`/`special_tokens_map.json` are
+  present; `preprocessor_config.json` is explicitly absent. The five present
+  permitted files total 91,102,036 declared bytes. `model.onnx` is LFS object
+  SHA-256 `bbd7b466f6d58e646fdc2bd5fd67b2f5e93c0b687011bd4548c420f7bd46f0c5`;
+  ordinary Git blob identifiers for the smaller files are retained but are not
+  misrepresented as content SHA-256 values. R1 stopped before content access:
+  no model/config bytes, cache, FastEmbed initialization, A1, A2, service, or
+  reconstruction operation occurred.
+- The minimal A1 isolated-acquisition runner and approval checkpoint were
+  prepared offline on 2026-11-26 for that immutable R1 result. The typed core
+  (`src/kri/model_acquisition_a1.py`, SHA-256
+  `3f336531733023b28102d2ec6ef6ab394d8e0921c019337057cc2d96d463bf9e`)
+  and direct CLI (`scripts/run_m17_fastembed_a1.py`, SHA-256
+  `a65dc65ed882a24b9c21ba6b3022b4e5fcfd0f99fe1006c0a298cd24a510f896`)
+  bind the exact plan, passing R1 evidence, commit
+  `d13954661f83248295ba75c1ed411eef3b7b936e`, runner identity, five paths,
+  declared 91,102,036-byte ceiling, and isolated staging snapshot. Acquisition
+  is limited to five pinned HTTPS GETs without retry; it verifies the ONNX LFS
+  SHA-256, recomputes each small-file Git blob identity, calculates SHA-256 for
+  every file, then independently rejects extra/missing, symlinked, escaping,
+  non-regular, size-changed, or digest-changed snapshot content. FastEmbed
+  0.9.1 source proves the R1-absent `preprocessor_config.json` is optional for
+  this exact text tokenizer path and it is neither requested nor fabricated.
+  Evidence is bounded and create-only, records staging retention without
+  cleanup authority, and cannot admit cache content or execute A2. Forty-seven
+  focused tests and all 714 offline tests pass with 100% statement/branch
+  coverage; repository Ruff, formatting, strict mypy for 83 files, and
+  `git diff --check` pass. Approval checkpoint
+  `m17-fastembed-a1-checkpoint-20261126-v1` has SHA-256
+  `23e5ce5508dc3fdf95219e00821ade5d2bb14654dcfe88d410df1f0322cbf111`
+  and is approval-ready, but no approval, staging, evidence, download, cache
+  admission, FastEmbed/ONNX initialization, A2, or external-service operation
+  occurred.
+- A1 was explicitly approved and executed exactly once on 2026-11-26. The
+  create-only approval file SHA-256 is
+  `d2c9678b6d24646411b5ed31ead94a94334191210266fc7e4da20cfe7b20fd04`.
+  The runner stopped fail-closed on the first `model.onnx` request because its
+  redirect target was outside the frozen host allowlist. It issued one file
+  request, accepted zero bytes, marked the remaining four files pending, and
+  retained an empty owned snapshot directory with cleanup status
+  `staging_retained_no_cleanup_authority`. Canonical evidence SHA-256 is
+  `73cc9d43266ac554ae27382cacc939bfecaa8c5a0f8c5a617255738f0374ffb3`;
+  evidence-file SHA-256 is
+  `8fa5eef22224c4eaf06caaa02e1a1e53f9843b5a1fe346dc847ce0be4e7243be`.
+  No retry or repair ran, no file content was retained, the admitted/default
+  caches remain absent, and FastEmbed/ONNX, A2, and reconstruction were not
+  executed. The consumed A1 identity cannot be rerun; any redirect-policy
+  diagnosis, cleanup, revised acquisition, or later gate requires a separate
+  plan/checkpoint and approval.
+- The A1 redirect STOP was diagnosed and policy 1.1 was implemented entirely
+  offline on 2026-11-26 without changing the consumed runner or evidence. The
+  historical reason combines redirect count above three, non-HTTPS scheme, and
+  target-host rejection; because policy 1.0 retained neither redirect count nor
+  target category, the exact URL, hostname, and individual predicate cannot be
+  recovered and are not fabricated. Installed Hugging Face Hub 1.33.0 source
+  confirms that its resolver treats the first off-Hub `Location` as a signed
+  content target rather than using a fixed CDN list. The separate policy 1.1
+  component (`src/kri/model_acquisition_redirect.py`, SHA-256
+  `1b7f2ffe20db150951f5f12a3abf0b14113a809786d3131d8230b0e5e8d759de`)
+  permits one structurally safe external hostname selected only by the first
+  off-Hub transition in an exact pinned-source chain. It preserves HTTPS,
+  credentials, fragment, DNS/IP, port, authorization, later-host, final-host,
+  and three-redirect gates with categorical redacted failures; file bytes still
+  require all original size and digest checks. Nineteen focused tests and all
+  733 offline tests pass with 100% statement/branch coverage; Ruff, formatting,
+  strict mypy for 85 files, and `git diff --check` pass. The retained snapshot
+  remains empty, caches absent, and no request, download, cleanup, retry, or A2
+  operation occurred. Policy 1.1 is not wired to an executable acquisition; a
+  new plan/checkpoint and approval remain mandatory.
+- FastEmbed acquisition plan V2 was prepared offline on 2026-11-26 as
+  `m17-fastembed-model-acquisition-20261126-v2`, SHA-256
+  `20d9df16d7adda551f667bc53c528e3161f4cdeadfe6e75cc3f1843e51bbc54c`.
+  It changes only the redirect boundary to policy 1.1, retains commit
+  `d1395466...`, the exact five-file 91,102,036-byte manifest, all LFS/Git/content
+  SHA-256 and snapshot-rescan gates, and separates new V2 approval/evidence/
+  staging paths from the immutable R1 and A1 V1 artifacts. The retained empty
+  V1 snapshot is an input identity and receives no cleanup authority.
+- A newly versioned A1 V2 core and CLI integrate redirect policy 1.1 without
+  changing the consumed V1 implementation. Core SHA-256 is
+  `a882f97e115ee73e2d25cc90abf73ecec795213a850d04fd172f26488f4f5823`;
+  CLI SHA-256 is
+  `f6bc9403943ee628b748ee87130d8efed00c2e472d8ae0f8f4d6e60c7f2bde39`.
+  The backend carries per-request redirect state through final-response
+  validation before opening a body, while preserving no-retry, five-request,
+  exact-byte, LFS/Git/SHA-256, and contained snapshot checks. Approval and
+  evidence contracts bind the V2 plan/runner/policy plus R1 and V1 canonical/
+  file digests; evidence remains bounded and create-only. Sixty-one focused
+  redirect/V2/CLI tests and all 775 offline tests pass with 100% statement and
+  branch coverage; Ruff, formatting, strict mypy for 89 files, in-memory exact
+  approval validation, real-repository frozen preflight, and `git diff --check`
+  pass. Approval checkpoint `m17-fastembed-a1-v2-checkpoint-20261126-v1` has
+  SHA-256
+  `5a90b5e94942e71b13d0fe8980e3cdb8a34d4448d28abec2bb1fe4ad745b316b`
+  and is approval-ready, but no approval, request, download, staging, evidence,
+  cache change, acquisition, or A2 operation occurred.
+- A1 V2 was explicitly approved and executed exactly once on 2026-11-26. The
+  create-only approval record has SHA-256 `2c70e5175b6e649c2036401ed6ebcc22673c72fe664a394fb0689a054032a69f`.
+  All five pinned files were acquired in five requests into only the frozen V2
+  snapshot, totaling exactly 91,102,036 bytes. The LFS object and four Git
+  blobs match their R1 upstream identities, and independent staged-file
+  SHA-256 verification passed. The bounded immutable evidence file has SHA-256
+  `62351cc46097bf7ec4fa376a8e7a0a883d1ec3bbf5cf56aa7b897066371a2ca5`
+  and canonical evidence SHA-256
+  `c6f71b0db906adedb39c7581635fc62ddd61b797e1d4501b38bc08f415586f3f`.
+  Both cache locations remain absent; no refs/main, FastEmbed/ONNX
+  initialization, A2, reconstruction, service, or experiment operation ran.
+  The retained V1 approval and STOP evidence remain byte-identical, and its
+  snapshot remains outside the V2 write boundary.
+- M17 A2 and Q1 restoration runners were completed offline on 2026-11-26.
+  A2 core/CLI SHA-256 values are `10b37799...` / `570eb302...`; the runner
+  rehashes the passing A1 V2 evidence and exact five-file tuple, writes only the
+  pinned local ref, atomically renames the complete staging root into the absent
+  frozen cache, and persists bounded create-only PASS/STOP evidence. Static
+  validation against the pinned FastEmbed 0.9.1 source and a same-filesystem
+  hard-link replay of all 91,102,036 retained bytes passed. The installed Hub
+  client also resolved that temporary layout with `local_files_only=True` to
+  the exact commit/file set without importing or constructing FastEmbed. A2
+  checkpoint SHA-256 is `15accc98...` and is ready
+  for separate approval; A2 was not executed and its cache/evidence paths remain
+  absent.
+- Q1 core/CLI SHA-256 values are `fb2d6022...` / `a665a504...`. The runner
+  reuses the existing knowledge/index components, binds all frozen M7/M8 source
+  and 26-point identities, verifies the retained container/image/volume,
+  inventories M6 vectors and payloads before and after one offline sync,
+  validates the exact target collection, and guarantees owned-container cleanup
+  without deletion or repair authority. Its prepared checkpoint SHA-256 is
+  `ff142d1e...`, but it correctly remains blocked rather than approval-ready:
+  the mandatory A2 canonical/file digest pair cannot exist until A2 passes.
+  Forty-two focused tests and all 817 repository tests pass with 100% statement
+  and branch coverage; Ruff, formatting, strict mypy for 97 source files,
+  frozen-artifact checks, exact in-memory A2 approval validation, and
+  `git diff --check` pass. No A2/Q1 command, service, model initialization,
+  embedding, Qdrant access, network access, or historical-artifact mutation
+  occurred.
+- A2 was explicitly authorized and executed exactly once on 2026-11-26. The
+  immutable approval file SHA-256 is `4be20fd5...`; the admitted FastEmbed
+  cache contains only the pinned ref and five verified files at commit
+  `d1395466...`. Canonical A2 evidence SHA-256 is `e1f73b45...` and its
+  create-only envelope file SHA-256 is `08d1a37c...`. The atomic rename removed
+  the consumed staging root, all A1 V1/V2 historical hashes remain unchanged,
+  and no model was initialized.
+- The Q1 offline preflight passes against the actual A2 cache and evidence. It
+  revalidated all five file digests, the pinned 384-dimensional/Cosine
+  configuration, six immutable M7 documents, canonical M8 data, 26 unique
+  deterministic point IDs, and point-manifest SHA-256 `d3eac6e3...` without
+  Docker or Qdrant access. The regenerated checkpoint was subsequently
+  consumed exactly once.
+- Q1 started only the retained Qdrant container and stopped before collection
+  reads or synchronization when its single readiness request failed. Immutable
+  schema-valid STOP evidence has canonical SHA-256 `0c222807...` and file
+  SHA-256 `45ab92e4...`; it records `sync_count: 0` and verified
+  owned-container cleanup. The approval cannot be retried. Source review shows
+  the runner waits for TCP but retains no per-request detail for the immediate
+  HTTP `/readyz` failure, so a bounded read-only stopped-container/log
+  diagnostic checkpoint was prepared rather than guessing or restarting.
+- The approved read-only Q1 diagnostic executed exactly one container inspect,
+  one matching image inspect, and one 200-line log read with no container or
+  network mutation. Canonical/file evidence SHA-256 values are `80d0dbc3...` /
+  `7b47933b...`. The exact container/image/volume identities remain intact. The
+  container ran only 293 ms during Q1 V1, and the newest log segment ended at
+  the startup banner before collection recovery or the REST-listening marker;
+  historical starts show those markers occur later. This establishes a
+  high-confidence Docker-port-versus-HTTP-readiness race, not observed storage
+  or identity failure.
+- Q1 V2 plan `m17-qdrant-knowledge-reconstruction-20261126-v2`, SHA-256
+  `e080ba66...`, changes only readiness stabilization. Its isolated core/CLI
+  SHA-256 values are `96333a34...` / `02a99868...`. Policy 2.0 retries only
+  transient transport failures and HTTP 503 for at most 30 seconds/60 attempts,
+  immediately stops on permanent HTTP failures, bounds response bodies, and
+  preserves the one-sync and owned-cleanup contracts. Five V2 regressions and
+  all 822 repository tests pass with 100% statement/branch coverage; Ruff and
+  strict mypy for 105 files pass. The V2 checkpoint is approval-ready, but Q1
+  V2, D1, service restoration, and acceptance were not executed.
+- Q1 V2 was approved and executed once on 2026-11-27. The approval file
+  SHA-256 is `93815eee...`. Readiness policy 2.0 succeeded after two HTTP
+  attempts and the complete pre-sync M6 inventory SHA-256 was
+  `efe659a2...`; the single synchronization subprocess then failed before
+  returning an accepted summary. Schema-valid STOP evidence has canonical/file
+  SHA-256 values `28292e5c...` / `ca08f98b...`, records no successful sync,
+  and verifies owned-container cleanup. No retry occurred. Because the indexer
+  creates the target before model embedding and the runner did not retain
+  subprocess stderr, partial target state and the exact model-load failure are
+  unresolved. A single combined read-only Qdrant inventory/offline model-load
+  diagnostic checkpoint is prepared; D1 and M17 G1–G3 remain blocked.
+- Dependency restoration procedure V2 preserves the existing Prometheus
+  Service and retained Qdrant container/volume, uses their existing loopback
+  bindings 9090 and 6334, requires Q1 PASS before startup, and makes cleanup
+  ownership-bound. Real-service recovery plan V3 reuses the passing offline
+  report and all retained V1/V2 evidence, but remains blocked on Q1, a passing
+  dependency session, and a fresh runner binding; consumed V2 is not retried.
+  A post-admission test was corrected to select the admitted cache after the
+  staging root is atomically consumed. All 128 focused tests and all 817
+  repository tests pass; 9,547 statements and 2,752 branches retain 100%
+  coverage. Ruff formatting/lint, strict mypy for 102 files, immutable-evidence
+  validation, and `git diff --check` pass. No Q1, service startup,
+  port-forward, Kubernetes mutation, embedding, inference, experiment, or
+  acceptance gate ran.
 - M16 now includes schema-1.0 filesystem-backed operations for inference,
   paired quality evaluation, and recommendation-effectiveness evaluation. The
   existing synchronous APIs remain unchanged; additive HTTP 202 submission,
@@ -1214,21 +2015,55 @@ complete; real dependency readiness remains opt-in and unverified)
   digest audit still passes. All 404 offline tests, repository Ruff and
   formatting, strict mypy for 54 source files, and `git diff --check` passed.
   No Kubernetes access, application traffic, mutation, or experiment occurred.
+- The explicitly authorized M17 V5 bounded session ran once on 2026-11-29.
+  Fresh D1 passed and G1 passed with canonical evidence SHA-256 `4a431858...`.
+  G2 then stopped fail-closed with canonical evidence SHA-256 `47801cce...`:
+  the artifact read compared the compatibility manifest's canonical payload
+  digest with its catalog byte digest (`0054595a...`). G3 and final report
+  creation did not run. The secondary cleanup path misclassified exited child
+  processes that had not yet been reaped; ownership-bound manual cleanup left
+  ports 8000, 18017, 9090, and 6334 free and the retained Qdrant container
+  stopped. All V5 plan, approval, D1, G1, and G2 files remain byte-identical.
+- M17 V6 corrects only those two genuine defects: artifact catalog validation
+  now uses the manifest file SHA-256 while contract validation retains the
+  canonical manifest digest, and owned API/port-forward processes are waited
+  and reaped. The fresh create-only D1/session roots and every V5 identity are
+  frozen in `docs/M17_REAL_SERVICE_ACCEPTANCE_SESSION_PLAN_V6.md` (SHA-256
+  `d7c94863...`). The authorized V6 session then passed G1 (`9ab0359d...`) and
+  completed every G2 action, including RAG, artifact reads, and durable recovery,
+  but correctly stopped on `artifacts_match` (`9303172c...`). The adapter had
+  required a globally issue-free graph even though all 15 live issues exactly
+  matched the manifest's nonblocking historical exceptions. Cleanup completed:
+  all bounded ports are free and Qdrant is stopped.
+- M17 V7 reuses the existing compatibility validator's artifact/lineage policy
+  in the live gate. Required artifacts and edges remain strict; undeclared,
+  missing, or changed exception fingerprints fail closed, while the exact 15
+  historical exceptions are accepted as designed. V5/V6 artifacts are frozen
+  in the V7 integrity inventory. The plan SHA-256 is `268dac93...`; 99 focused
+  tests, Ruff, strict mypy, and `git diff --check` passed before execution. The
+  accepted V7 result and identities are recorded above.
 
 ## Next
-Proceed to M17 reproducible backend acceptance and contract freeze. The
-separate policy-1.1 V6 report remains `ineffective`; API and operation
-availability do not imply M14 effectiveness acceptance. Never overwrite either
-V6 report or its source artifacts. M17 must complete before M18 begins.
+M18 is complete. Future work requires a separately defined milestone; do not
+infer additional Kubernetes mutations, experiments, or product scope.
 
 ## Known limitations
+- The immutable M17 report `m17-offline-20261118-01` remains `not_accepted`
+  because it correctly records the earlier coverage failure and cannot be
+  rewritten. The passing offline report `m17-offline-20261119-02` supersedes
+  that offline result. V2 verifies controlled API-process cleanup, but G1
+  stopped on readiness and the later real-service/operation-cleanup criteria
+  remained unverified in those historical reports. V5 and V6 subsequently
+  passed G1 but stopped correctly in G2 on the two adapter-policy defects
+  described above. V7 supersedes those attempts with an accepted immutable
+  report; the older reports and STOP evidence remain historical and unchanged.
 - The cluster Metrics API was unavailable during M1 verification; load evidence
   used application process CPU and network receive counters instead.
 - The verified workload image remains cached on the disposable kind node.
-- M16 is offline-complete, but its real dependency-readiness probes have not
-  been exercised in this change. M10, M11, and the M16 routes remain
-  loopback-oriented development interfaces and do not provide production
-  authentication, authorization, TLS, or deployment packaging. Operation
+- M17 exercised the M16 dependency-readiness and integration routes against
+  real local services. FastAPI remains a loopback-oriented service and does not
+  provide production authentication, authorization, or TLS; M18 assigns those
+  boundaries to the deployment reverse proxy. Operation
   cancellation is cooperative at safe component boundaries; it does not kill a
   thread while an owning component is persisting evidence.
 - M14 real-cluster acceptance remains incomplete. V6 validly executed all four
@@ -1238,9 +2073,12 @@ V6 report or its source artifacts. M17 must complete before M18 begins.
   improvement missed the required objective and CPU efficiency regressed.
   Neither result is a verified optimization success. Earlier attempts remain
   retained as superseded or incomplete evidence.
-- M11 has offline component coverage and a production build, but has not yet
-  been exercised in a browser against live Kubernetes, Prometheus, and Qdrant
-  services.
+- M18 is accepted by the V2 real-browser evidence. The first live run remains a
+  retained STOP because its stale cached image omitted the mandatory load
+  summary; it was not reinterpreted or rewritten. The accepted V2 load observed
+  one client timeout among 597 completed requests, with zero request failures,
+  zero stuck workers, exit code 0, unchanged application restart counts, and
+  complete lifecycle evidence.
 - M13 dataset 1.0.0 contains two retained finding-bearing pressure incidents,
   not the longer-term 20–30-case mix. Healthy workloads, insufficient
   monitoring, counter resets, and additional policy edge cases remain absent.

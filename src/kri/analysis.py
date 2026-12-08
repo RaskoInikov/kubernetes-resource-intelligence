@@ -1,14 +1,20 @@
 """Deterministic M5 statistics, conditions, evidence, and recommendations."""
 
 import math
+import os
 import re
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from datetime import UTC, datetime
 from itertools import pairwise
+from pathlib import Path
 from statistics import fmean
 from uuid import uuid4
 
+from pydantic import ValidationError
+
 from kri.contracts import (
+    OBSERVATION_ID_PATTERN,
     AnalysisEvidence,
     AnalysisProvenance,
     AnalysisReport,
@@ -55,6 +61,67 @@ _RESOURCE_SIGNALS = {
 
 class AnalysisError(RuntimeError):
     """An observation cannot be safely analyzed."""
+
+
+class AnalysisStoreError(RuntimeError):
+    """An immutable analysis artifact could not be stored or loaded."""
+
+
+class AnalysisStore:
+    """Create-only atomic storage for validated deterministic analyses."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+
+    def _path(self, analysis_id: str) -> Path:
+        if OBSERVATION_ID_PATTERN.fullmatch(analysis_id) is None:
+            raise AnalysisStoreError("invalid analysis ID")
+        return self.directory / f"{analysis_id}.json"
+
+    def save(self, report: AnalysisReport) -> Path:
+        try:
+            validated = AnalysisReport.model_validate(report.model_dump(mode="json"))
+        except ValidationError as error:
+            raise AnalysisStoreError(f"invalid analysis artifact: {error}") from error
+        path = self._path(validated.analysis_id)
+        temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            temporary.write_text(
+                validated.model_dump_json(indent=2) + "\n", encoding="utf-8"
+            )
+        except OSError as error:
+            self._discard_temporary(temporary)
+            raise AnalysisStoreError(str(error)) from error
+        try:
+            os.link(temporary, path)
+            temporary.unlink()
+        except FileExistsError as error:
+            self._discard_temporary(temporary)
+            raise AnalysisStoreError(
+                f"analysis already exists: {validated.analysis_id}"
+            ) from error
+        except OSError as error:
+            self._discard_temporary(temporary)
+            raise AnalysisStoreError(str(error)) from error
+        return path
+
+    @staticmethod
+    def _discard_temporary(path: Path) -> None:
+        with suppress(OSError):
+            path.unlink(missing_ok=True)
+
+    def load(self, analysis_id: str) -> AnalysisReport:
+        try:
+            return AnalysisReport.model_validate_json(
+                self._path(analysis_id).read_text(encoding="utf-8")
+            )
+        except FileNotFoundError as error:
+            raise AnalysisStoreError(
+                f"analysis does not exist: {analysis_id}"
+            ) from error
+        except (OSError, ValidationError) as error:
+            raise AnalysisStoreError(f"invalid analysis artifact: {error}") from error
 
 
 def _cpu_millicores(value: str) -> float:

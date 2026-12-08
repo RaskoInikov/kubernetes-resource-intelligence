@@ -37,6 +37,8 @@ from kri.knowledge_index import (
 )
 from kri.rag import (
     AnalysisEvidenceRetriever,
+    OperationalEvidenceStore,
+    OperationalEvidenceStoreError,
     RAGError,
     RetrievalEvaluator,
     evaluation_dataset_digest,
@@ -542,3 +544,44 @@ def test_m8_contracts_reject_inconsistent_content() -> None:
         RetrievalEvaluationReport.model_validate(
             {**report_data, "evaluated_at": "2026-01-01T00:00:00", "passed": False}
         )
+
+
+def test_operational_evidence_store_is_create_only_and_validates_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = AnalysisEvidenceRetriever(FakeKnowledge(), clock=lambda: NOW).retrieve(
+        analysis()
+    )
+    store = OperationalEvidenceStore(tmp_path / "evidence")
+
+    path = store.save(package)
+    assert path.name == "analysis-test.json"
+    assert store.load("analysis-test") == package
+    with pytest.raises(OperationalEvidenceStoreError, match="already exists"):
+        store.save(package)
+    with pytest.raises(
+        OperationalEvidenceStoreError, match="invalid operational-evidence artifact"
+    ):
+        store.save(package.model_copy(update={"created_at": NOW.replace(tzinfo=None)}))
+    with pytest.raises(OperationalEvidenceStoreError, match="invalid evidence"):
+        store.load("INVALID")
+    with pytest.raises(OperationalEvidenceStoreError, match="does not exist"):
+        store.load("analysis-missing")
+
+    path.write_text("{}", encoding="utf-8")
+    with pytest.raises(
+        OperationalEvidenceStoreError, match="invalid operational-evidence artifact"
+    ):
+        store.load("analysis-test")
+
+    blocked = tmp_path / "blocked"
+    blocked.write_text("not a directory", encoding="utf-8")
+    with pytest.raises(OperationalEvidenceStoreError):
+        OperationalEvidenceStore(blocked).save(package)
+
+    def fail_link(*_: object) -> None:
+        raise OSError("link denied")
+
+    monkeypatch.setattr("kri.rag.os.link", fail_link)
+    with pytest.raises(OperationalEvidenceStoreError, match="link denied"):
+        OperationalEvidenceStore(tmp_path / "link-evidence").save(package)

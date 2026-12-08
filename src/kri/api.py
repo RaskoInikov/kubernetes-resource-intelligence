@@ -10,13 +10,18 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol
 
 import uvicorn
-from fastapi import FastAPI, Query, Request, Response, status
+from fastapi import FastAPI, Header, Query, Request, Response, status
 from fastapi import Path as ApiPath
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from kri.analysis import AnalysisError, DeterministicAnalyzer
+from kri.analysis import (
+    AnalysisError,
+    AnalysisStore,
+    AnalysisStoreError,
+    DeterministicAnalyzer,
+)
 from kri.artifacts import ArtifactCatalogError, ArtifactHistory
 from kri.collectors import (
     CollectorError,
@@ -134,7 +139,17 @@ from kri.quality_evaluation import (
     QualityEvaluator,
     inference_run_id,
 )
-from kri.rag import AnalysisEvidenceRetriever, RAGError
+from kri.rag import (
+    AnalysisEvidenceRetriever,
+    OperationalEvidenceStore,
+    OperationalEvidenceStoreError,
+    RAGError,
+)
+from kri.safety import (
+    MUTATION_APPROVAL_HEADER,
+    BoundedRequestBodyMiddleware,
+    redact_sensitive_text,
+)
 from kri.workload import (
     ExperimentStore,
     ExperimentStoreError,
@@ -147,6 +162,9 @@ from kri.workload import (
 API_VERSION = "1.0.0"
 ExperimentId = Annotated[str, ApiPath(pattern=EXPERIMENT_ID_PATTERN.pattern)]
 ArtifactId = Annotated[str, ApiPath(pattern=OBSERVATION_ID_PATTERN.pattern)]
+MutationApproval = Annotated[
+    Literal["approved"], Header(alias=MUTATION_APPROVAL_HEADER)
+]
 
 
 class WorkloadOperations(Protocol):
@@ -194,6 +212,18 @@ class EvidenceOperations(Protocol):
     def retrieve(
         self, analysis: AnalysisReport, limit_per_query: int = 5
     ) -> OperationalEvidencePackage: ...
+
+
+class AnalysisStorage(Protocol):
+    def save(self, report: AnalysisReport) -> Path: ...
+
+    def load(self, analysis_id: str) -> AnalysisReport: ...
+
+
+class EvidenceStorage(Protocol):
+    def save(self, package: OperationalEvidencePackage) -> Path: ...
+
+    def load(self, analysis_id: str) -> OperationalEvidencePackage: ...
 
 
 class LLMInputOperations(Protocol):
@@ -349,7 +379,9 @@ class ApiServices:
     observation_builder: ObservationBuilder
     observations: ObservationStore
     analyzer: AnalysisOperations
+    analyses: AnalysisStorage
     evidence: EvidenceOperations
+    evidence_store: EvidenceStorage
     llm_builder: LLMInputOperations
     llm_inputs: LLMInputStorage
     inference: InferenceOperations
@@ -535,7 +567,7 @@ class ApiProblemError(RuntimeError):
 
 
 def _problem(error: Exception) -> ApiProblemError:
-    message = str(error) or error.__class__.__name__
+    message = redact_sensitive_text(str(error) or error.__class__.__name__)
     if isinstance(error, (CollectorError, KubernetesCommandError, KnowledgeIndexError)):
         return ApiProblemError(502, "external_dependency_error", message)
     if isinstance(error, RAGError):
@@ -560,6 +592,18 @@ def _problem(error: Exception) -> ApiProblemError:
         return ApiProblemError(422, "observation_error", message)
     if isinstance(error, AnalysisError):
         return ApiProblemError(422, "analysis_error", message)
+    if isinstance(error, AnalysisStoreError):
+        if "does not exist" in message:
+            return ApiProblemError(404, "analysis_not_found", message)
+        if "already exists" in message:
+            return ApiProblemError(409, "analysis_conflict", message)
+        return ApiProblemError(500, "analysis_store_error", message)
+    if isinstance(error, OperationalEvidenceStoreError):
+        if "does not exist" in message:
+            return ApiProblemError(404, "operational_evidence_not_found", message)
+        if "already exists" in message:
+            return ApiProblemError(409, "operational_evidence_conflict", message)
+        return ApiProblemError(500, "operational_evidence_store_error", message)
     if isinstance(error, LLMInputError):
         return ApiProblemError(422, "llm_input_error", message)
     if isinstance(error, LLMInputStoreError):
@@ -619,6 +663,10 @@ def build_services(
     """Construct production services after settings have validated."""
 
     observations = ObservationStore(results_directory / "observations")
+    analyses = AnalysisStore(results_directory / "analyses")
+    evidence_store = OperationalEvidenceStore(
+        results_directory / "operational-evidence"
+    )
     repository = KnowledgeRepository(knowledge_root)
     qdrant = QdrantHttpGateway(str(settings.qdrant_url), timeout_seconds=30)
     readiness_qdrant = QdrantHttpGateway(str(settings.qdrant_url), timeout_seconds=5)
@@ -682,7 +730,9 @@ def build_services(
         observation_builder=ObservationBuilder(),
         observations=observations,
         analyzer=DeterministicAnalyzer(),
+        analyses=analyses,
         evidence=AnalysisEvidenceRetriever(knowledge),
+        evidence_store=evidence_store,
         llm_builder=LLMInputBuilder(),
         llm_inputs=llm_inputs,
         inference=InferenceRunner(
@@ -735,6 +785,7 @@ def create_app(services: ApiServices) -> FastAPI:
         description="Local versioned orchestration of the validated M1-M15 pipeline.",
         lifespan=lifespan,
     )
+    app.add_middleware(BoundedRequestBodyMiddleware)
     services.operations.start(
         {
             OperationType.INFERENCE: _InferenceOperationHandler(services),
@@ -750,8 +801,10 @@ def create_app(services: ApiServices) -> FastAPI:
     @app.exception_handler(ObservationStoreError)
     @app.exception_handler(ObservationError)
     @app.exception_handler(AnalysisError)
+    @app.exception_handler(AnalysisStoreError)
     @app.exception_handler(KnowledgeIndexError)
     @app.exception_handler(RAGError)
+    @app.exception_handler(OperationalEvidenceStoreError)
     @app.exception_handler(LLMInputError)
     @app.exception_handler(LLMInputStoreError)
     @app.exception_handler(InferenceError)
@@ -802,6 +855,7 @@ def create_app(services: ApiServices) -> FastAPI:
     @app.put("/api/v1/workload", response_model=ApiOperationResponse)
     async def deploy_workload(
         configuration: WorkloadConfiguration,
+        _approval: MutationApproval,
     ) -> ApiOperationResponse:
         await asyncio.to_thread(services.workload.deploy_application, configuration)
         return ApiOperationResponse(
@@ -809,7 +863,7 @@ def create_app(services: ApiServices) -> FastAPI:
         )
 
     @app.delete("/api/v1/workload", response_model=ApiOperationResponse)
-    async def delete_workload() -> ApiOperationResponse:
+    async def delete_workload(_approval: MutationApproval) -> ApiOperationResponse:
         await asyncio.to_thread(services.workload.delete_application)
         return ApiOperationResponse(
             operation="delete", resource="deployment-and-service/kri-workload"
@@ -824,7 +878,9 @@ def create_app(services: ApiServices) -> FastAPI:
         response_model=ExperimentRecord,
         status_code=status.HTTP_201_CREATED,
     )
-    async def start_load(request: StartLoadRequest) -> ExperimentRecord:
+    async def start_load(
+        request: StartLoadRequest, _approval: MutationApproval
+    ) -> ExperimentRecord:
         record = await asyncio.to_thread(
             services.workload.start_load,
             request.workload,
@@ -838,7 +894,9 @@ def create_app(services: ApiServices) -> FastAPI:
         "/api/v1/load-experiments/{experiment_id}/stop",
         response_model=ExperimentRecord,
     )
-    async def stop_load(experiment_id: ExperimentId) -> ExperimentRecord:
+    async def stop_load(
+        experiment_id: ExperimentId, _approval: MutationApproval
+    ) -> ExperimentRecord:
         record = await asyncio.to_thread(services.workload.stop_load, experiment_id)
         await asyncio.to_thread(services.artifacts.refresh)
         return record
@@ -904,20 +962,26 @@ def create_app(services: ApiServices) -> FastAPI:
 
     @app.post("/api/v1/analyses", response_model=AnalysisReport)
     async def create_analysis(request: AnalysisCreateRequest) -> AnalysisReport:
-        return await asyncio.to_thread(
+        report = await asyncio.to_thread(
             services.analyzer.analyze_saved,
             services.observations,
             request.observation_id,
             request.analysis_id,
         )
+        await asyncio.to_thread(services.analyses.save, report)
+        await asyncio.to_thread(services.artifacts.refresh)
+        return report
 
     @app.post("/api/v1/rag/evidence", response_model=OperationalEvidencePackage)
     async def create_evidence(
         request: EvidenceCreateRequest,
     ) -> OperationalEvidencePackage:
-        return await asyncio.to_thread(
+        package = await asyncio.to_thread(
             services.evidence.retrieve, request.analysis, request.limit_per_query
         )
+        await asyncio.to_thread(services.evidence_store.save, package)
+        await asyncio.to_thread(services.artifacts.refresh)
+        return package
 
     @app.post(
         "/api/v1/llm-inputs",

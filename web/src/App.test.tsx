@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type PipelineApi } from "./api";
 import { App } from "./App";
 import type {
@@ -21,6 +21,7 @@ const observation = {
   provenance: { source_digest_sha256: "a".repeat(64) },
 } as ObservationSnapshot;
 
+beforeEach(() => vi.spyOn(window, "confirm").mockReturnValue(true));
 afterEach(() => vi.useRealTimers());
 
 const observationSummary = {
@@ -138,6 +139,11 @@ const llmSummary = {
 function fakeApi(overrides: Partial<PipelineApi> = {}): PipelineApi {
   return {
     health: vi.fn().mockResolvedValue({ status: "ok", api_version: "v1" }),
+    readiness: vi.fn().mockResolvedValue({
+      schema_version: "1.0",
+      status: "ready",
+      checks: [{ name: "prometheus", status: "ready", checked_at: "2026-11-01T10:00:00Z", message: "ready" }],
+    }),
     deployWorkload: vi.fn().mockResolvedValue(undefined),
     deleteWorkload: vi.fn().mockResolvedValue(undefined),
     getWorkload: vi.fn(),
@@ -165,6 +171,14 @@ function fakeApi(overrides: Partial<PipelineApi> = {}): PipelineApi {
     createLLMInput: vi.fn().mockResolvedValue(llmInput),
     getLLMInput: vi.fn().mockResolvedValue(llmInput),
     getLLMInputSummary: vi.fn().mockResolvedValue(llmSummary),
+    submitOperation: vi.fn(),
+    listOperations: vi.fn().mockResolvedValue({ schema_version: "1.0", operations: [], total_count: 0, next_cursor: null }),
+    getOperation: vi.fn(),
+    cancelOperation: vi.fn(),
+    listArtifacts: vi.fn().mockResolvedValue({ schema_version: "1.0", entries: [], total_count: 0, next_cursor: null }),
+    inspectArtifact: vi.fn(),
+    getLineage: vi.fn(),
+    traverseLineage: vi.fn(),
     ...overrides,
   };
 }
@@ -360,6 +374,18 @@ describe("M11 pipeline interface", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Deploy workload: HTTP 502 · external_dependency_error: kubectl failed — context unavailable",
     );
+  });
+
+  it("requires explicit confirmation before Kubernetes mutations", async () => {
+    const user = userEvent.setup();
+    const client = fakeApi();
+    const confirmMutation = vi.fn().mockReturnValue(false);
+    render(<App client={client} confirmMutation={confirmMutation} />);
+
+    await user.click(screen.getByRole("button", { name: "Deploy / update" }));
+
+    expect(confirmMutation).toHaveBeenCalledWith(expect.stringContaining("payments/kri-workload"));
+    expect(client.deployWorkload).not.toHaveBeenCalled();
   });
 
   it("reports FastAPI startup failures immediately", async () => {

@@ -511,9 +511,215 @@ Kubernetes mutation.
 - A skipped, failed, or inconclusive mandatory M12–M17 check cannot produce an
   accepted backend decision
 
+`AcceptanceReport` schema 1.0 records each check as mandatory or optional with
+an explicit `passed`, `failed`, `skipped`, `inconclusive`, or `unverified`
+result. Evidence is classified as fresh real, retained real, recorded, or
+mocked and artifact references retain safe root-relative paths and SHA-256
+digests. Known historical limitations are separate from unresolved risks and
+from check results; neither can silently repair a failed check. The decision is
+`accepted` only when every mandatory check passed, cleanup is verified, and no
+limitation is blocking. `AcceptanceReportEnvelope` binds the canonical report
+digest, and the create-only filesystem store rejects duplicate IDs, unsafe
+paths, symlinks, oversized files, invalid contracts, and digest drift.
+
+`RealAcceptanceApproval` schema 1.0 binds one invocation to the exact immutable
+M17 real-service plan ID and file SHA-256, approver, and timezone-aware approval
+time. V2 G1 carries no evidence digest and must carry the literal bounded P1
+scope; alternate or expanded startup scope is rejected. G2 carries the exact
+G1 digest as `prior_evidence_sha256`. G3 carries the exact G2 digest in that
+field, the exact G1 digest as `g1_evidence_sha256`, and a fresh safe final
+report ID. Extra fields and missing, equal, or malformed gate bindings are
+rejected before live calls.
+
+`AcceptanceSessionApproval` schema 1.0 is the sole user authorization for a
+bounded V5 D1→G1→G2→G3 session. It binds the immutable plan, D1 procedure and
+runner, acceptance runner, final report ID, timestamped approver, and literal
+prohibited-operation scope. The coordinator creates separate internal
+`RealAcceptanceApproval` records only after each prior PASS exists, labels them
+with the session-authorization digest, and fills G2/G3 evidence hashes from the
+validated create-only envelopes. These derived records are not user approvals.
+Any STOP prevents later records and requires ownership-bound API and dependency
+cleanup without retry.
+
+`P1StartupRecord` schema 1.0 separately binds the G1 approval-file digest,
+exact V2 plan, command `.venv/bin/kri-api`, repository working directory,
+timezone-aware interval, PID/start identity, listener ownership, cleanup
+result, and explicit stop reasons. `passed` requires both exact listener
+ownership and verified owned-process cleanup. Its digest envelope and store are
+bounded, create-only, and symlink-rejecting. P1 is not a G1 action and cannot
+make a failed G1 pass.
+
+`RealAcceptanceGateEvidence` schema 1.0 records the approval-file digest, plan
+identity, gate chain, UTC interval, ordered approved actions, complete mandatory
+Boolean checks, redacted observations, and explicit stop reasons. A gate is
+`passed` only when every expected action appears exactly once, every required
+check is present and true, and no stop reason exists. Its digest-validating
+envelope and store are bounded, create-only, symlink-rejecting, and contained
+under the active plan-specific `.kri-state/acceptance-real/` root.
+Stopped G2 evidence may authorize only G3 cleanup; it can never yield an
+accepted final report.
+
+M17 real-service STOP diagnostic policy 1.1 applies only to newly produced
+evidence; retained policy-1.0 evidence remains byte-for-byte immutable. When a
+fixed transport action raises, the backend carries the successfully completed
+action prefix, its already collected observations and checks, and one typed
+failed-action diagnostic to the runner. The runner stores these below the
+reserved `_action_diagnostics` observation key with literal policy version
+`1.1`. Records are ordered, contain only the action, `completed` or `failed`
+outcome, bounded redacted exception type/message, and optional HTTP status, and
+never contain an HTTP response body. The failed action is diagnostic evidence,
+not a completed action. A STOP remains fail-closed: absent checks remain false,
+the approved sequence remains incomplete, and diagnostics cannot make a gate
+pass. Failures before action dispatch retain empty action diagnostics.
+
+`ReadinessDiagnosticApproval` schema 1.0 binds one safe diagnostic ID, approver,
+timezone-aware approval time, the exact readiness-procedure SHA-256, and the
+literal D1 scope. It authorizes exactly one owned `.venv/bin/kri-api` process,
+one `GET /healthz`, one `GET /readyz`, bounded create-only diagnostic evidence,
+and cleanup of only that process. It grants no acceptance, retry, repair,
+mutation, or D2 authority.
+
+`ReadinessDiagnosticEvidence` schema 1.0 binds the approval-file SHA-256 and
+procedure SHA-256 to a sanitized configuration snapshot and one bounded process
+execution. The execution records PID/start identity, listener and cleanup
+verification, request counts, HTTP statuses, response byte counts, aggregate
+readiness, exactly six unique allowlisted dependency checks, and bounded
+redacted stop reasons. Raw response bodies and headers are never persisted. A
+diagnostic is `completed` only after exactly one successful schema-valid health
+capture, exactly one schema-valid readiness capture with HTTP 200 or 503, all
+six checks, and verified owned-process cleanup. HTTP 503 is a completed
+diagnostic only when at least one check is `not_ready`; it is not acceptance
+success. Every other outcome is `stopped`. The digest envelope is bounded,
+create-only, symlink-rejecting, and isolated below
+`.kri-state/diagnostics/<diagnostic-id>/evidence.json`.
+
+`FastEmbedR1Approval` schema 1.0 binds the single M17 R1 execution ID,
+approver, timezone-aware approval time, exact frozen acquisition-plan ID and
+SHA-256, gate `R1`, repository `Qdrant/all-MiniLM-L6-v2-onnx`, and the literal
+metadata-only scope. Extra fields, alternate IDs/repositories, expanded scope,
+or a different gate are rejected before upstream access.
+
+`FastEmbedR1Evidence` schema 1.0 binds the approval-file digest and frozen plan
+to one bounded metadata execution. It records one immutable 40-hex commit,
+logical request counts, exactly six unique permitted path results, the total
+bounded tree-entry count, external-data-candidate count, UTC interval, and
+bounded redacted stop reasons. Passing evidence requires exactly one default
+revision resolution, exactly one tree listing pinned to that returned commit,
+all three mandatory paths, explicit presence/absence for the three optional
+paths, no external-data candidate, and no stop reason. File contents and
+unapproved repository paths are never persisted. Its canonical-digest envelope
+is bounded, create-only, symlink-rejecting, and isolated at the exact R1
+evidence path below `.kri-state/model-acquisition/evidence/`.
+
+`FastEmbedA1Approval` schema 1.0 binds one acquisition to the passing immutable
+R1 envelope/file digests, pinned upstream commit, exact runner SHA-256, exact
+five-file manifest, 91,102,036-byte total, isolated staging root, frozen
+acquisition plan, and literal A1-only scope. `FastEmbedA1Evidence` schema 1.0 records one logical
+acquisition, at most five ordered file requests, exact byte counts, upstream
+integrity results, SHA-256 for every completed file, UTC interval, staging
+identity, and bounded redacted stop reasons. Passing evidence requires all five
+files exactly once: the ONNX bytes must match the R1 LFS SHA-256, and the four
+small files must match their R1 Git blob SHA-1 identities before their new
+content SHA-256 values are accepted. The R1-absent
+`preprocessor_config.json` is explicitly optional for the selected FastEmbed
+text-tokenizer path and is not requested or fabricated. A1 evidence is
+independently rescanned for contained regular files, exact paths, sizes, and
+SHA-256 values; it also records the runner/runtime and staging-retention
+identity. A1 evidence is canonical-digest bound, bounded, create-only, and
+cannot authorize cache admission, `refs/main`, model loading, A2, or
+reconstruction.
+
+`FastEmbedA1RedirectPolicy` 1.1 accepts redirects only from an exact
+commit-pinned, five-file Hub source chain. It permits at most three redirects
+and at most one HTTPS external signed-content hostname selected by the first
+off-Hub transition in that chain. Targets reject credentials, fragments, IP
+literals, nonstandard ports, invalid DNS names, and transitions to a second
+external host. Final response URLs must resolve to an exact trusted host or that one
+selected external host. Failures expose only bounded categorical reason codes;
+signed URLs and hostnames are not evidence fields. This policy does not alter
+or authorize replay of schema-1.0 A1 evidence.
+
+`FastEmbedA1V2Approval` schema 1.0 binds the V2 plan and runner, redirect policy
+1.1 source digest, R1 canonical/file digests, retained A1 V1 STOP
+canonical/file digests, pinned commit, exact five-file/byte manifest, new V2
+paths, and literal A1-V2-only scope. `FastEmbedA1V2Evidence` records the same
+lineage plus FastEmbed version, redirect-policy version, ordered file results,
+all accepted content SHA-256 values, categorical redacted stops, and explicit
+V2 staging retention. PASS requires the unchanged LFS/Git/size/SHA-256 and
+snapshot-rescan gates. Its canonical envelope is bounded and create-only; it
+cannot rewrite V1, admit cache content, or authorize A2.
+
+`FastEmbedA2Approval` schema 1.0 binds the passing A1 V2 canonical/file
+digests, exact five-file SHA-256/size tuple, pinned commit, acquisition plan,
+core and CLI identities, absent final cache, and literal A2-only scope.
+`FastEmbedA2Evidence` records the approval digest, atomic-rename result, exact
+admitted files, static FastEmbed 0.9.1 compatibility mode, UTC interval, and
+bounded stop reasons. PASS requires a single complete cache root with only the
+pinned snapshot and local `refs/main`; it does not prove ONNX execution or
+authorize model initialization, embedding, Qdrant access, cleanup, or Q1.
+
+`QdrantReconstructionApproval` schema 1.0 binds a future passing A2
+canonical/file digest pair, reconstruction plan and runner identities, exact
+container/image/volume, source and 26-point manifests, and literal Q1-only
+scope. `QdrantReconstructionEvidence` records at most one synchronization,
+pre/post canonical M6 inventories, verified target digest and summary, owned
+process cleanup, UTC interval, and bounded stop reasons. PASS requires exact
+384/Cosine target schema, 26 deterministic point IDs, contract-equal payloads,
+finite normalized vectors, all M8 judgment references, unchanged M6 state, and
+verified container/port cleanup. Evidence is bounded and create-only. Q1 never
+authorizes retry, target overwrite, M6 mutation, volume deletion, service
+restoration, acceptance, or Kubernetes access.
+
+`QdrantReconstructionV2Approval` schema 2.0 additionally binds the consumed V1
+STOP and read-only diagnostic identities plus readiness policy 2.0.
+`QdrantReconstructionV2Evidence` records bounded readiness-attempt count and a
+redacted last transient failure alongside the unchanged synchronization, M6,
+target, and cleanup fields. PASS requires at least one successful readiness
+attempt and all original Q1 success conditions. Transport failures and HTTP
+503 may stabilize only inside the frozen 30-second/60-attempt window; other
+HTTP statuses, exhaustion, or ownership drift remain mandatory STOPs.
+
+`CompatibilityManifest` schema 1.0 contains a semantic manifest version, UTC
+creation time, canonical full-document OpenAPI SHA-256, API version, and sorted
+path/method/operation-ID entries. It declares the accepted schema versions for
+each supported artifact type plus exact required artifacts and lineage edges
+with content or owning-reference digests. `HistoricalCompatibilityException`
+contains an exact issue code, artifact key, issue-message digest, rationale,
+and literal nonblocking marker. Exceptions cannot match by prefix or artifact
+type. The digest envelope covers the entire manifest. Compatibility validation
+returns structured issues and fails closed on any undeclared drift or unmatched
+historical exception; it is read-only and performs no service calls.
+
+`AcceptanceCheckEvidence` schema 1.0 records one offline command or in-process
+compatibility check: exact argument vector, UTC interval, result, exit code,
+stdout/stderr byte counts and SHA-256 digests, bounded captured text, and
+explicit truncation. Unexecuted checks have no fabricated evidence. The
+offline harness continues after failures and emits one `AcceptanceCheck` for
+every fixed criterion. A command that cannot start is `unverified`; nonzero
+exit is `failed`; truncated evidence is `inconclusive`. Recognized secret
+assignments are redacted before immutable evidence is written; for complete
+streams, byte counts and digests describe that exact persisted redacted text.
+For truncated streams, byte counts retain the larger pre-truncation size while
+digests describe the bounded persisted text.
+The recorded `backend_safety` command covers bounded HTTP bodies, restrictive
+CORS defaults, redaction, explicit mutation approval, and owned-resource cleanup
+with local doubles. Real-service and real cleanup checks stay mandatory and
+`unverified` until their separately approved suites run.
+
 ## M10 HTTP Requests
 - Every route is under `/api/v1`; `/healthz` is the unversioned process-health
   exception.
+- Request bodies are limited to 1 MiB before route validation. An invalid
+  `Content-Length` fails with 400 and a body exceeding the limit fails with 413;
+  neither reaches component logic.
+- The service is same-origin by default and emits no cross-origin permission
+  headers. The M11 development proxy preserves that default.
+- `PUT /api/v1/workload`, `DELETE /api/v1/workload`,
+  `POST /api/v1/load-experiments`, and
+  `POST /api/v1/load-experiments/{experiment_id}/stop` require
+  `X-KRI-Mutation-Approval: approved`. Missing or different values fail route
+  validation before a Kubernetes controller method is called. This explicit
+  approval is a local mutation safety gate, not production authentication.
 - Workload deployment accepts `WorkloadConfiguration`; starting load accepts
   exact workload/load contracts plus an optional safe experiment ID.
 - Live-metrics and observation requests contain a schema version, ordered UTC
