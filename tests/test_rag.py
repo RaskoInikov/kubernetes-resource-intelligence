@@ -16,6 +16,7 @@ from kri.contracts import (
     CalculatedStatistic,
     ConditionSeverity,
     DetectedCondition,
+    EvidenceQueryKind,
     KnowledgeDocumentType,
     KnowledgeRetrievalHit,
     KnowledgeRetrievalResult,
@@ -263,7 +264,14 @@ def test_analysis_retrieval_handles_no_findings_and_failures() -> None:
     package = AnalysisEvidenceRetriever(FakeKnowledge(), clock=lambda: NOW).retrieve(
         report
     )
-    assert package.bundles == ()
+    assert len(package.bundles) == 1
+    context = package.bundles[0]
+    assert context.query_kind is EvidenceQueryKind.CONTEXT
+    assert context.source_id == "analysis-context"
+    assert context.condition_ids == ()
+    assert context.statistic_ids == ("s-cpu", "s-memory")
+    assert context.analysis_evidence_ids == ("e-cpu", "e-memory")
+    assert context.retrieval.hits
 
     with pytest.raises(RAGError, match="between 1 and 20"):
         AnalysisEvidenceRetriever(FakeKnowledge()).retrieve(report, 0)

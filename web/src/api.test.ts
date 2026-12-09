@@ -51,6 +51,23 @@ describe("M10 API client", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/v1/lineage/traverse?artifact_key=evaluation%3Aquality-ui-1.json&direction=ancestors&max_depth=20&max_nodes=200", expect.any(Object));
   });
 
+  it("loads the exact fresh inference artifact by run ID", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ run_id: "fresh-inference-1", status: "accepted" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.getInferenceRun("fresh-inference-1");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/inference-runs/fresh-inference-1",
+      expect.any(Object),
+    );
+  });
+
   it("retains structured API failures", async () => {
     vi.stubGlobal(
       "fetch",

@@ -291,6 +291,8 @@ and inspection returns counts and identities rather than the full LLM payload.
 ### LLMOutputCandidate and ValidationReport
 
 - Candidate schema version and source run/package identities
+- Candidate schema 1.1 general `workload_explanation`, independent of problem
+  and recommendation arrays, plus optional verified knowledge citations
 - Explanation sections tied to exact M5 condition/recommendation IDs
 - Structured numerical claims with value, unit, and statistic/evidence ID
 - Structured citations to supplied analysis evidence or M8 knowledge chunks
@@ -305,11 +307,15 @@ and inspection returns counts and identities rather than the full LLM payload.
   candidate and validation-report digests
 
 M12 records Ollama's exact lowercase 64-character model digest from
-`/api/tags`. Generated prose cannot contain undeclared numbers: every numerical
+`/api/tags`. Generated prose cannot contain undeclared digits or number words:
+every numerical
 claim must be structured and exactly match its referenced M5 statistic value
 and unit. Condition and recommendation citations must exactly cover their M5
-analysis evidence; knowledge citations are allowed only for supplied M9 chunks
-in RAG-on mode. Every M9 uncertainty ID and source text must be preserved.
+analysis evidence. Schema 1.1 workload citations exactly cover the analysis
+evidence supplied for the explanation; optional knowledge citations are allowed
+only for supplied M9 chunks in RAG-on mode. Finding-free prose cannot introduce
+an incident or resource recommendation, and missing monitoring families must be
+acknowledged. Every M9 uncertainty ID and source text must be preserved.
 
 Accepted, rejected, malformed, interrupted, and dependency-failed attempts are
 stored as immutable digest envelopes. Rejected candidates remain inspectable;
@@ -319,13 +325,20 @@ only an accepted status can carry an `AcceptedLLMOutput` digest binding.
 
 Prompt 1.5 raw output is a compact positional response. Exact schema array
 bounds prevent merged or omitted findings, and printable digit-free regular
-expressions bound the summary to 120 characters and each explanation to 72
-characters. RAG-off permits no knowledge chunk IDs; RAG-on IDs are limited to
-chunks in the source M9 package. The adapter copies deterministic M9 fields into
-the candidate and never changes generated prose or chunk choices. Complete JSON
-returned at Ollama's token boundary remains eligible for ordinary parsing and
-validation; truncated JSON still fails as `ollama_incomplete`. Historical M13
-dataset 1.0.0 replay remains pinned to prompt 1.4.
+expressions bound all prose. The prompt carries the deterministic finding state
+and the available CPU, throttling, memory, Kubernetes configuration, and
+monitoring coverage explicitly. Candidate schema 1.1 requires a general
+workload explanation even when problem and recommendation arrays are empty; it
+may select up to three supplied knowledge chunks while the adapter attaches the
+complete analysis-evidence closure. RAG-off permits no knowledge chunk IDs;
+RAG-on IDs are limited to chunks in the source M9 package. The adapter copies
+deterministic M9 fields into the candidate and never changes generated prose or
+chunk choices. Complete JSON returned at Ollama's token
+boundary remains eligible for ordinary parsing and validation; truncated JSON
+still fails as `ollama_incomplete`. The exact prompt digest distinguishes this
+corrected rendering from earlier prompt 1.5 artifacts. Historical prompt
+versions and M13 dataset 1.0.0 replay remain parseable; the dataset is pinned
+to prompt 1.4.
 
 `LLMQualityDataset` records a semantic version, canonical digest, distinct
 author/reviewer identities, review timestamps, leakage notes, source package

@@ -350,6 +350,40 @@ class AnalysisEvidenceRetriever:
                 )
             )
 
+        if not bundles and validated.statistics:
+            preferred_names = {
+                "cpu_limit_utilization_peak_ratio",
+                "cpu_throttle_period_ratio",
+                "memory_limit_utilization_max_ratio",
+            }
+            contextual = tuple(
+                item for item in validated.statistics if item.name in preferred_names
+            )[:6]
+            if not contextual:
+                contextual = tuple(validated.statistics[:3])
+            bundles.append(
+                self._bundle(
+                    validated,
+                    EvidenceQueryKind.CONTEXT,
+                    "analysis-context",
+                    (),
+                    tuple(item.statistic_id for item in contextual),
+                    tuple(
+                        sorted(
+                            {
+                                evidence_id
+                                for item in contextual
+                                for evidence_id in item.evidence_ids
+                            }
+                        )
+                    ),
+                    "Kubernetes operational guidance for interpreting CPU "
+                    "utilization, throttling, memory working set, and incomplete "
+                    "application request metrics when no threshold finding is present",
+                    limit_per_query,
+                )
+            )
+
         return OperationalEvidencePackage(
             analysis_id=validated.analysis_id,
             observation_id=validated.observation_id,

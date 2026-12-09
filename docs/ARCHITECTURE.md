@@ -185,6 +185,10 @@ In M9 it accepts only a fully validated M5 analysis and its matching M8
 operational-evidence package. It copies every condition, recommendation, and
 risk verbatim, includes only the statistic and measurement-evidence closure
 needed by those findings, and never recalculates or formats numerical values.
+When a valid analysis has no findings, one bounded context query may instead
+retain selected CPU, throttling, and memory statistics plus their exact source
+evidence. Workload configuration evidence and monitoring-coverage risks remain
+explicit inputs rather than model-inferred facts.
 The package retains deterministic query references, component scores, chunk
 identities, content digests, and source provenance while bounding included
 knowledge text to the top three hits per query, twelve deduplicated excerpts,
@@ -215,13 +219,18 @@ analysis fixed and records the exact prompt digest, model digest, and options so
 M13 can construct paired trials. Offline tests replace Ollama at the adapter
 boundary.
 
-Prompt 1.5 projects only ordered semantic condition, recommendation, uncertainty,
-and optional knowledge-excerpt inputs. It asks Ollama for compact positional prose
-and optional knowledge-chunk IDs under a dynamically bounded JSON schema. Exact
-array counts and printable, digit-free regex bounds constrain explanations during
-decoding. The adapter checks array lengths and allowed chunk IDs, then attaches
-only immutable M9 identities, numerical claims, analysis citations,
-recommendation values, and uncertainty source text. A length-ended Ollama
+Prompt 1.5 projects the deterministic finding state, ordered semantic
+condition, recommendation, uncertainty, workload statistics, Kubernetes
+configuration, monitoring coverage, and optional knowledge-excerpt inputs. It
+asks Ollama for compact positional prose, a general workload explanation, and
+optional knowledge-chunk IDs under a dynamically bounded JSON schema. Candidate
+schema 1.1 makes that explanation independent of problem and recommendation
+arrays, so a finding-free window can still be described. Exact array counts and
+printable, digit-free regex bounds constrain explanations during decoding. The
+adapter checks array lengths and allowed chunk IDs, then attaches only immutable
+M9 identities, numerical claims, complete analysis-evidence citations,
+permitted knowledge citations, recommendation values, and uncertainty source
+text. A length-ended Ollama
 response proceeds only when it is already complete JSON. The unmodified compact
 response remains the raw response; this deterministic assembly is not prose
 repair. The independent validator still decides whether the expanded candidate

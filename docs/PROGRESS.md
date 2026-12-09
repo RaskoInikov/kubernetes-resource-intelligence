@@ -4,6 +4,52 @@
 M18 — Final production-oriented React UI (complete and accepted)
 
 ## Completed
+- Prompt 1.5 now emits candidate schema 1.1 with a validated general workload
+  explanation independent of finding and recommendation arrays. The prompt
+  receives exact CPU, throttling, memory, workload-configuration, monitoring-
+  coverage, and retrieved-knowledge context. The validator requires complete
+  analysis-evidence closure, permits only supplied optional knowledge chunks,
+  rejects invented incidents or changes in finding-free results, and requires
+  missing telemetry to be disclosed. The React playground renders this prose
+  as the main answer while keeping deduplicated limitations and sources
+  separate. Historical schema-1.0 inference identities remain loadable.
+  The local Ollama timeout is now 300 seconds so the larger grounded prompt can
+  complete on the documented CPU-only development path while remaining below
+  the durable operation deadline. A fresh real browser run produced accepted
+  artifact `fresh-inference-mxfs4mf4-9ba7dd6f` through operation
+  `fresh-operation-mxfs4mf4-ca1aa1df`; schema 1.1 explained observed CPU,
+  memory, configured limits, and unavailable request telemetry, cited the full
+  analysis closure plus two verified Qdrant chunks, and passed independent
+  validation with no issues.
+- The current prompt 1.5 rendering corrects the finding-free playground defect found on
+  2026-12-08. It explicitly supplies the deterministic finding state, requires
+  a qualified no-threshold-finding summary, and raises bounded prose limits so
+  Qwen does not emit clipped sentences. The UI now presents the validated
+  generated conclusion once and consolidates repeated CPU-sampling and
+  missing-HTTP-family limitations as concise data-coverage notes. Exact source
+  strings remain available in the immutable artifact inspector. M5 findings,
+  recommendations, uncertainty coverage, and independent validation remain
+  unchanged. A final live browser run produced
+  accepted artifact `fresh-inference-mxel7mp1-475e1238` through operation
+  `fresh-operation-mxel7mp1-bfa3873f`; the source-bound summary now states the
+  finding-free result, all limitation sentences are complete, three verified
+  Qdrant excerpts remain visible, and independent validation passed with zero
+  issues.
+- The post-M18 React client is now a minimal LLM Generation Playground. One
+  action creates unique observation, analysis, LLM-input, durable-operation,
+  and inference identities; renders pipeline state, validated Qwen3 prose,
+  evidence sources, validation state, and digest-bound model/input/output
+  identities; and exposes no workload or experiment mutation controls. Focused
+  frontend tests and the optimized build pass. The initial live browser attempt
+  on 2026-12-08 exposed a finding-free retrieval gap: a valid five-minute
+  observation had 22 statistics but no conditions or recommendations. M8/M9 now
+  support one strict context query bound to selected real statistics and their
+  exact analysis evidence without changing deterministic findings. The fresh
+  rerun retrieved three verified excerpts and produced accepted Qwen3 artifact
+  `fresh-inference-mxei0p4x-ac4b8a35` through durable operation
+  `fresh-operation-mxei0p4x-0ab07974`; independent validation passed with zero
+  issues and artifact SHA-256 `3d9b18ee...`. No retained response, RAG-off
+  fallback, load experiment, or Kubernetes mutation was used.
 - The explicitly authorized M18 V2 real-browser acceptance passed on
   2026-12-01. Firefox 158 exercised the optimized build with exact JS/CSS
   identities `8eb32bd0...` / `0aa82673...` through the same-origin FastAPI

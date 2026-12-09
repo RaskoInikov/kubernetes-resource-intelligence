@@ -235,11 +235,89 @@ export interface BackendOperation extends JsonObject {
   ended_at: string | null;
   deadline_at: string;
   timeout_seconds: number;
+  request_sha256: string;
   progress: { completed: number; total: number; message: string };
   cancel_requested_at: string | null;
   recovery_count: number;
   revision: number;
   result: { artifact_type: string; artifact_id: string; artifact_sha256: string } | null;
+  failure: { code: string; message: string } | null;
+}
+
+export interface GeneratedCitation {
+  source: "analysis_evidence" | "knowledge_chunk";
+  source_id: string;
+}
+
+export interface LLMOutputCandidate extends JsonObject {
+  run_id: string;
+  package_id: string;
+  package_sha256: string;
+  rag_mode: "on" | "off";
+  summary: string;
+  workload_explanation?: string;
+  workload_citations?: GeneratedCitation[];
+  problems: Array<{
+    condition_id: string;
+    explanation: string;
+    numerical_claims: Array<{
+      claim_id: string;
+      statistic_id: string;
+      value: number;
+      unit: string;
+    }>;
+    citations: GeneratedCitation[];
+  }>;
+  recommendations: Array<{
+    recommendation_id: string;
+    explanation: string;
+    resource: string;
+    current_value: string;
+    recommended_value: string;
+    citations: GeneratedCitation[];
+  }>;
+  uncertainties: Array<{
+    uncertainty_id: string;
+    source_text: string;
+    explanation: string;
+  }>;
+  approval_required: true;
+}
+
+export interface LLMValidationReport extends JsonObject {
+  validator_version: "1.0";
+  run_id: string;
+  package_id: string;
+  package_sha256: string;
+  candidate_sha256: string;
+  validated_at: string;
+  passed: boolean;
+  issues: Array<{ code: string; location: string; message: string }>;
+}
+
+export interface InferenceRunArtifact extends JsonObject {
+  run_id: string;
+  status: "accepted" | "rejected" | "failed";
+  requested_at: string;
+  started_at: string;
+  ended_at: string;
+  package_id: string;
+  package_sha256: string;
+  rag_mode: "on" | "off";
+  ollama_url: string;
+  model_name: string;
+  model_digest: string | null;
+  prompt_sha256: string;
+  raw_response_sha256: string | null;
+  prompt_eval_count: number | null;
+  eval_count: number | null;
+  total_duration_ns: number | null;
+  candidate: LLMOutputCandidate | null;
+  validation: LLMValidationReport | null;
+  accepted_output: {
+    candidate_sha256: string;
+    validation_sha256: string;
+  } | null;
   failure: { code: string; message: string } | null;
 }
 

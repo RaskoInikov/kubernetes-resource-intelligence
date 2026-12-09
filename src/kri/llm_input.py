@@ -103,6 +103,12 @@ class LLMInputBuilder:
             for recommendation in validated_analysis.recommendations
             for statistic_id in recommendation.statistic_ids
         )
+        statistic_ids.update(
+            statistic_id
+            for bundle in validated_evidence.bundles
+            if bundle.query_kind is EvidenceQueryKind.CONTEXT
+            for statistic_id in bundle.statistic_ids
+        )
         statistics = tuple(
             sorted(
                 (
@@ -144,11 +150,11 @@ class LLMInputBuilder:
             validated_analysis.conditions or validated_analysis.recommendations
         )
         status = (
-            LLMRetrievalStatus.NO_FINDINGS
-            if not has_findings
-            else LLMRetrievalStatus.RETRIEVED
+            LLMRetrievalStatus.RETRIEVED
             if hits
             else LLMRetrievalStatus.NO_HITS
+            if has_findings or queries
+            else LLMRetrievalStatus.NO_FINDINGS
         )
         return LLMInputPackage(
             package_id=identifier,
@@ -215,15 +221,9 @@ class LLMInputBuilder:
         if len(evidence.bundles) > MAX_QUERIES:
             raise LLMInputError(f"M8 evidence exceeds the {MAX_QUERIES}-query bound")
 
-        if (
-            not analysis.conditions
-            and not analysis.recommendations
-            and evidence.bundles
-        ):
-            raise LLMInputError("finding-free analysis cannot contain M8 bundles")
-
         conditions = {item.condition_id: item for item in analysis.conditions}
-        statistics = {item.statistic_id for item in analysis.statistics}
+        statistic_records = {item.statistic_id: item for item in analysis.statistics}
+        statistics = set(statistic_records)
         analysis_evidence = {item.evidence_id for item in analysis.evidence}
         recommendations = {
             item.recommendation_id: item for item in analysis.recommendations
@@ -254,7 +254,7 @@ class LLMInputBuilder:
                         "M8 recommendation bundle does not match its M5 source"
                     )
                 recommendation_sources.add(bundle.source_id)
-            else:
+            elif bundle.query_kind is EvidenceQueryKind.CONDITION:
                 linked = tuple(conditions[item] for item in bundle.condition_ids)
                 if {item.condition_type for item in linked} != {bundle.source_id}:
                     raise LLMInputError(
@@ -273,6 +273,22 @@ class LLMInputBuilder:
                     raise LLMInputError(
                         "M8 condition bundle does not match its M5 sources"
                     )
+            else:
+                expected_context_evidence = {
+                    evidence_id
+                    for statistic_id in bundle.statistic_ids
+                    for evidence_id in statistic_records[statistic_id].evidence_ids
+                }
+                if (
+                    analysis.conditions
+                    or analysis.recommendations
+                    or bundle.source_id != "analysis-context"
+                    or bundle.condition_ids
+                    or not bundle.statistic_ids
+                    or not bundle.analysis_evidence_ids
+                    or set(bundle.analysis_evidence_ids) != expected_context_evidence
+                ):
+                    raise LLMInputError("M8 context bundle is not finding-free")
 
         if recommendation_sources != set(recommendations):
             raise LLMInputError("M8 evidence does not cover every M5 recommendation")

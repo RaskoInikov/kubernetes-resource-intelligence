@@ -14,7 +14,9 @@ from pydantic import ValidationError
 
 import kri.inference as inference_module
 from kri.contracts import (
+    AnalysisSufficiency,
     CitationSource,
+    EvidenceQueryKind,
     GeneratedCitation,
     GeneratedUncertainty,
     InferenceArtifactEnvelope,
@@ -26,9 +28,11 @@ from kri.contracts import (
     LLMInputArtifact,
     LLMInputPackage,
     LLMOutputCandidate,
+    LLMOutputCandidateV11,
     LLMRetrievalStatus,
     LLMValidationReport,
     NumericalClaim,
+    OperationalEvidencePackage,
     ProblemExplanation,
     RAGMode,
     RecommendationExplanation,
@@ -82,12 +86,102 @@ def no_findings_artifact() -> LLMInputArtifact:
     return LLMInputArtifact(package_sha256=package_digest(package), package=package)
 
 
+def contextual_artifact(*, missing_metrics: bool = False) -> LLMInputArtifact:
+    report = analysis().model_copy(
+        update={
+            "sufficiency": (
+                AnalysisSufficiency.PARTIAL
+                if missing_metrics
+                else AnalysisSufficiency.SUFFICIENT
+            ),
+            "conditions": (),
+            "recommendations": (),
+            "risks_and_uncertainties": (
+                ("missing_metric_family: kri_http_requests_total: no series",)
+                if missing_metrics
+                else ("The recorded window may not represent sustained demand.",)
+            ),
+        }
+    )
+    raw_evidence = evidence()
+    query = "Kubernetes guidance for interpreting measured workload resources"
+    original = raw_evidence.bundles[0]
+    context = original.model_copy(
+        update={
+            "query_id": "context-analysis-context",
+            "query_kind": EvidenceQueryKind.CONTEXT,
+            "source_id": "analysis-context",
+            "condition_ids": (),
+            "statistic_ids": ("s-throttle",),
+            "analysis_evidence_ids": ("e-config", "e-series"),
+            "query": query,
+            "retrieval": original.retrieval.model_copy(update={"query": query}),
+        }
+    )
+    context_evidence = OperationalEvidencePackage(
+        analysis_id=report.analysis_id,
+        observation_id=report.observation_id,
+        analysis_source_digest_sha256=(
+            report.provenance.observation_source_digest_sha256
+        ),
+        analysis_sufficiency=report.sufficiency,
+        created_at=NOW,
+        bundles=(context,),
+    )
+    package = LLMInputBuilder(clock=lambda: NOW).build(
+        report,
+        context_evidence,
+        package_id=("llm-missing" if missing_metrics else "llm-healthy"),
+    )
+    return LLMInputArtifact(package_sha256=package_digest(package), package=package)
+
+
+def finding_free_candidate(
+    artifact: LLMInputArtifact, explanation: str
+) -> LLMOutputCandidateV11:
+    knowledge = artifact.package.evidence_excerpts[0].chunk_id
+    return LLMOutputCandidateV11(
+        run_id="run-context",
+        package_id=artifact.package.package_id,
+        package_sha256=artifact.package_sha256,
+        rag_mode=RAGMode.ON,
+        summary="No deterministic threshold finding was produced.",
+        workload_explanation=explanation,
+        workload_citations=(
+            *(
+                GeneratedCitation(
+                    source=CitationSource.ANALYSIS_EVIDENCE,
+                    source_id=item.evidence_id,
+                )
+                for item in artifact.package.analysis_evidence
+            ),
+            GeneratedCitation(
+                source=CitationSource.KNOWLEDGE_CHUNK,
+                source_id=knowledge,
+            ),
+        ),
+        problems=(),
+        recommendations=(),
+        uncertainties=tuple(
+            GeneratedUncertainty(
+                uncertainty_id=f"uncertainty-{index}",
+                source_text=text,
+                explanation="This limitation constrains interpretation.",
+            )
+            for index, text in enumerate(
+                artifact.package.risks_and_uncertainties, start=1
+            )
+        ),
+        approval_required=True,
+    )
+
+
 def valid_candidate(
     artifact: LLMInputArtifact,
     *,
     run_id: str = "run-m12",
     rag_mode: RAGMode = RAGMode.ON,
-) -> LLMOutputCandidate:
+) -> LLMOutputCandidateV11:
     knowledge = (
         (
             GeneratedCitation(
@@ -98,12 +192,24 @@ def valid_candidate(
         if rag_mode is RAGMode.ON
         else ()
     )
-    return LLMOutputCandidate(
+    return LLMOutputCandidateV11(
         run_id=run_id,
         package_id=artifact.package.package_id,
         package_sha256=artifact.package_sha256,
         rag_mode=rag_mode,
         summary="Measured throttling supports a bounded CPU adjustment.",
+        workload_explanation=(
+            "The workload shows measured CPU throttling while monitoring coverage "
+            "remains partial."
+        ),
+        workload_citations=tuple(
+            GeneratedCitation(
+                source=CitationSource.ANALYSIS_EVIDENCE,
+                source_id=item.evidence_id,
+            )
+            for item in artifact.package.analysis_evidence
+        )
+        + knowledge,
         problems=(
             ProblemExplanation(
                 condition_id="cpu-throttling-app-a",
@@ -159,13 +265,19 @@ def valid_candidate(
     )
 
 
-def compact_response(candidate: LLMOutputCandidate) -> dict[str, Any]:
+def compact_response(candidate: LLMOutputCandidateV11) -> dict[str, Any]:
     return {
         "run_id": candidate.run_id,
         "package_id": candidate.package_id,
         "package_sha256": candidate.package_sha256,
         "rag_mode": candidate.rag_mode,
         "summary": candidate.summary,
+        "workload_explanation": candidate.workload_explanation,
+        "workload_knowledge_citation_ids": [
+            citation.source_id
+            for citation in candidate.workload_citations
+            if citation.source is CitationSource.KNOWLEDGE_CHUNK
+        ],
         "problem_explanations": [item.explanation for item in candidate.problems],
         "problem_knowledge_citation_ids": [
             [
@@ -300,6 +412,7 @@ def test_compact_response_is_deterministically_expanded_and_rejected_safely() ->
         ("package_sha256", "2" * 64),
         ("rag_mode", "off"),
         ("approval_required", False),
+        ("workload_explanation", ""),
         ("problem_explanations", []),
         ("problem_knowledge_citation_ids", []),
         ("recommendation_explanations", []),
@@ -329,6 +442,16 @@ def test_compact_response_is_deterministically_expanded_and_rejected_safely() ->
         assert failed.failure is not None
         assert failed.failure.code == "malformed_output"
 
+    for index, values in enumerate(bad_citations, start=1):
+        changed = json.loads(json.dumps(compact))
+        changed["run_id"] = f"run-workload-citation-{index}"
+        changed["workload_knowledge_citation_ids"] = values
+        failed = runner(FakeClient(json.dumps(changed))).run(
+            artifact, f"run-workload-citation-{index}", RAGMode.ON
+        )
+        assert failed.failure is not None
+        assert failed.failure.code == "malformed_output"
+
     off_candidate = valid_candidate(artifact, run_id="run-off", rag_mode=RAGMode.OFF)
     off_compact = compact_response(off_candidate)
     off_compact["problem_knowledge_citation_ids"][0] = ["cpu-runbook-section-1"]
@@ -339,17 +462,100 @@ def test_compact_response_is_deterministically_expanded_and_rejected_safely() ->
     assert off_failed.failure.code == "malformed_output"
 
 
+def test_workload_explanation_validates_healthy_incident_and_missing_metrics() -> None:
+    incident = source_artifact()
+    incident_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        valid_candidate(incident), incident, "run-m12", RAGMode.ON
+    )
+    assert incident_report.passed
+
+    healthy = contextual_artifact()
+    healthy_candidate = finding_free_candidate(
+        healthy,
+        "CPU throttling was observed as absent while configured resource evidence "
+        "and monitoring data support the recorded workload window.",
+    )
+    healthy_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        healthy_candidate, healthy, "run-context", RAGMode.ON
+    )
+    assert healthy_report.passed
+
+    missing = contextual_artifact(missing_metrics=True)
+    missing_candidate = finding_free_candidate(
+        missing,
+        "Measured CPU behavior had no threshold finding, while missing request "
+        "telemetry limits the workload interpretation.",
+    )
+    missing_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        missing_candidate, missing, "run-context", RAGMode.ON
+    )
+    assert missing_report.passed
+
+    no_telemetry_candidate = finding_free_candidate(
+        missing,
+        "Measured CPU behavior had no threshold finding, with no request telemetry "
+        "available for correlation.",
+    )
+    no_telemetry_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        no_telemetry_candidate, missing, "run-context", RAGMode.ON
+    )
+    assert no_telemetry_report.passed
+
+    invented = missing_candidate.model_copy(
+        update={"workload_explanation": "An incident caused request failures."}
+    )
+    invented_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        invented, missing, "run-context", RAGMode.ON
+    )
+    assert "unsupported_incident" in {issue.code for issue in invented_report.issues}
+
+    action = missing_candidate.model_copy(
+        update={
+            "workload_explanation": (
+                "Missing request telemetry remains, but operators should increase CPU."
+            )
+        }
+    )
+    action_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        action, missing, "run-context", RAGMode.ON
+    )
+    assert "unsupported_recommendation" in {
+        issue.code for issue in action_report.issues
+    }
+
+    hidden_gap = missing_candidate.model_copy(
+        update={"workload_explanation": "Measured CPU stayed below its threshold."}
+    )
+    hidden_gap_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        hidden_gap, missing, "run-context", RAGMode.ON
+    )
+    assert "missing_coverage_disclosure" in {
+        issue.code for issue in hidden_gap_report.issues
+    }
+
+    number_word = finding_free_candidate(
+        healthy,
+        "The recorded window covers two workload replicas.",
+    )
+    number_word_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        number_word, healthy, "run-context", RAGMode.ON
+    )
+    assert "undeclared_number" in {issue.code for issue in number_word_report.issues}
+
+
 def test_validator_reports_all_unsupported_content_without_repair() -> None:
     artifact = source_artifact()
     duplicate = GeneratedCitation(
         source=CitationSource.ANALYSIS_EVIDENCE, source_id="not-source"
     )
-    candidate = LLMOutputCandidate(
+    candidate = LLMOutputCandidateV11(
         run_id="wrong-run",
         package_id="wrong-package",
         package_sha256="2" * 64,
         rag_mode=RAGMode.OFF,
         summary="Observed 99 unsupported events.",
+        workload_explanation="Invented 88 incidents require action.",
+        workload_citations=(duplicate,),
         problems=(
             ProblemExplanation(
                 condition_id="cpu-throttling-app-a",
@@ -741,21 +947,51 @@ def test_prompt_and_text_digests_are_stable() -> None:
     assert text_digest("value") != text_digest("Value")
     no_findings = render_messages(no_findings_artifact(), "run-empty", RAGMode.OFF)
     assert '"conditions_in_output_order":[]' in no_findings[1]["content"]
+    assert (
+        '"finding_state":"no threshold findings or resource recommendations"'
+        in no_findings[1]["content"]
+    )
+    assert '"meaning":"' in no_findings[1]["content"]
+    assert '"source_text":' not in no_findings[1]["content"]
+    assert "never call the system healthy or safe" in no_findings[0]["content"]
+    assert "say no throttling was observed" in no_findings[0]["content"]
     assert "post-change experiment" in no_findings[1]["content"]
+    assert '"workload_observations":[' in first[1]["content"]
+    assert '"kubernetes_configuration":[' in first[1]["content"]
+    assert '"monitoring_coverage":{' in first[1]["content"]
+    assert "Do not invent incidents, causes, metrics" in first[0]["content"]
 
     on_schema = compact_response_schema(artifact, RAGMode.ON)
     properties = on_schema["properties"]
-    assert properties["summary"]["pattern"] == r"^[A-Za-z ,.':;()/-]{1,120}$"
+    assert properties["summary"]["pattern"] == r"^[A-Za-z ,.':;()/-]{1,180}$"
     assert properties["problem_explanations"]["items"] == {
         "type": "string",
         "minLength": 1,
-        "maxLength": 72,
-        "pattern": r"^[A-Za-z ,.':;()/-]{1,72}$",
+        "maxLength": 144,
+        "pattern": r"^[A-Za-z ,.':;()/-]{1,144}$",
     }
+    assert properties["workload_explanation"]["maxLength"] == 700
+    assert properties["workload_knowledge_citation_ids"]["maxItems"] == 1
     off_schema = compact_response_schema(artifact, RAGMode.OFF)
     assert (
         off_schema["properties"]["problem_knowledge_citation_ids"]["items"]["maxItems"]
         == 0
+    )
+    assert off_schema["properties"]["workload_knowledge_citation_ids"]["maxItems"] == 0
+
+
+def test_historical_candidate_contract_preserves_its_canonical_identity() -> None:
+    current = valid_candidate(source_artifact())
+    payload = current.model_dump(mode="json")
+    payload.pop("workload_explanation")
+    payload.pop("workload_citations")
+    payload["schema_version"] = "1.0"
+
+    historical = LLMOutputCandidate.model_validate(payload)
+
+    assert historical.model_dump(mode="json") == payload
+    assert canonical_digest(historical) == canonical_digest(
+        LLMOutputCandidate.model_validate_json(historical.model_dump_json())
     )
 
 

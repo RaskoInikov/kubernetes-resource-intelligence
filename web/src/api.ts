@@ -5,6 +5,7 @@ import type {
   ArtifactPage,
   BackendOperation,
   ExperimentRecord,
+  InferenceRunArtifact,
   LLMInputPackage,
   LLMInputSummary,
   LineageGraph,
@@ -68,6 +69,7 @@ export interface PipelineApi {
   ): Promise<LLMInputPackage>;
   getLLMInput(packageId: string): Promise<LLMInputPackage>;
   getLLMInputSummary(packageId: string): Promise<LLMInputSummary>;
+  getInferenceRun(runId: string): Promise<InferenceRunArtifact>;
   submitOperation(operationType: OperationType, operationId: string, input: Record<string, unknown>, timeoutSeconds: number): Promise<BackendOperation>;
   listOperations(): Promise<OperationPage>;
   getOperation(operationId: string): Promise<BackendOperation>;
@@ -208,6 +210,8 @@ export const api: PipelineApi = {
     request("Load LLM input", `/api/v1/llm-inputs/${packageId}`),
   getLLMInputSummary: (packageId) =>
     request("Inspect LLM input", `/api/v1/llm-inputs/${packageId}/summary`),
+  getInferenceRun: (runId) =>
+    request("Load fresh inference artifact", `/api/v1/inference-runs/${runId}`),
   submitOperation: (operationType, operationId, input, timeoutSeconds) =>
     request("Submit durable operation", `/api/v1/operations/${operationType.replaceAll("_", "-")}`, {
       method: "POST",

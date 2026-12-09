@@ -30,6 +30,7 @@ from kri.contracts import (
     InferenceStatus,
     LLMInputArtifact,
     LLMOutputCandidate,
+    LLMOutputCandidateV11,
     LLMValidationReport,
     NumericalClaim,
     ProblemExplanation,
@@ -41,7 +42,18 @@ from kri.contracts import (
 ADAPTER_VERSION = "1.0"
 PROMPT_VERSION = "1.5"
 VALIDATOR_VERSION = "1.0"
-_NUMBER_IN_PROSE = re.compile(r"(?<![A-Za-z0-9])[-+]?(?:\d+(?:\.\d*)?|\.\d+)")
+_NUMBER_IN_PROSE = re.compile(
+    r"(?<![A-Za-z0-9])[-+]?(?:\d+(?:\.\d*)?|\.\d+)"
+    r"|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|"
+    r"hundred|thousand|million|first|second|third)\b",
+    re.IGNORECASE,
+)
+_UNSUPPORTED_INCIDENT = re.compile(
+    r"\b(?:incident|outage|bottleneck|overloaded|resource pressure)\b", re.IGNORECASE
+)
+_UNSUPPORTED_ACTION = re.compile(
+    r"\b(?:recommend|should|increase|decrease|resize|adjust|change)\b", re.IGNORECASE
+)
 _GENERATE = "__GENERATE__"
 
 
@@ -96,6 +108,8 @@ class _CompactLLMResponse(BaseModel):
     package_sha256: str
     rag_mode: RAGMode
     summary: str = Field(min_length=1)
+    workload_explanation: str = Field(min_length=1)
+    workload_knowledge_citation_ids: tuple[str, ...]
     problem_explanations: tuple[str, ...]
     problem_knowledge_citation_ids: tuple[tuple[str, ...], ...]
     recommendation_explanations: tuple[str, ...]
@@ -154,7 +168,7 @@ class OllamaClient:
     def __init__(
         self,
         base_url: str,
-        timeout_seconds: float = 180,
+        timeout_seconds: float = 300,
         request_json: Callable[
             [str, str, Mapping[str, Any] | None, float], dict[str, Any]
         ] = _request_json,
@@ -256,7 +270,10 @@ def render_messages(
 
     package = artifact.package
     uncertainties = [
-        {"uncertainty_id": f"uncertainty-{index}", "source_text": text}
+        {
+            "uncertainty_id": f"uncertainty-{index}",
+            "meaning": _uncertainty_prompt_meaning(text),
+        }
         for index, text in enumerate(package.risks_and_uncertainties, start=1)
     ]
     output_identity = {
@@ -268,6 +285,40 @@ def render_messages(
     }
     source = {
         "required_output_identity": output_identity,
+        "deterministic_analysis_state": {
+            "sufficiency": package.sufficiency.value,
+            "condition_count": len(package.conditions),
+            "recommendation_count": len(package.recommendations),
+            "finding_state": (
+                "no threshold findings or resource recommendations"
+                if not package.conditions and not package.recommendations
+                else "threshold findings or resource recommendations are present"
+            ),
+        },
+        "workload_observations": [
+            {
+                "statistic_id": item.statistic_id,
+                "name": item.name,
+                "value": item.value,
+                "unit": item.unit,
+                "aggregation_scope": item.aggregation_scope,
+                "evidence_ids": list(item.evidence_ids),
+            }
+            for item in package.statistics
+        ],
+        "kubernetes_configuration": [
+            {
+                "evidence_id": item.evidence_id,
+                "resource_field": item.resource_field,
+                "description": item.description,
+            }
+            for item in package.analysis_evidence
+            if item.source == "workload_configuration"
+        ],
+        "monitoring_coverage": {
+            "sufficiency": package.sufficiency.value,
+            "limitations": [item["meaning"] for item in uncertainties],
+        },
         "conditions_in_output_order": [
             {
                 "condition_type": item.condition_type,
@@ -308,18 +359,39 @@ def render_messages(
     system = (
         "You are an evidence-grounded Kubernetes resource explanation renderer. "
         "Return only JSON matching the supplied compact schema. Generate a concise "
-        "summary and one short sentence for every supplied condition, recommendation, "
-        "and uncertainty without adding diagnoses or resource values. Do not repeat "
+        "summary, a workload explanation, and one complete sentence for every "
+        "supplied condition, recommendation, and uncertainty without adding diagnoses "
+        "or resource values. Write workload_explanation as a cohesive plain-language "
+        "paragraph. Describe only supplied CPU, throttling, memory, Kubernetes "
+        "configuration, deterministic findings, and monitoring coverage. Explain "
+        "observed behavior even when there are no findings. Distinguish no threshold "
+        "finding from proof of health. Mention material missing telemetry. Use "
+        "retrieved knowledge only to interpret supplied "
+        "observations. Do not invent incidents, causes, metrics, configuration, or "
+        "recommendations. Select only directly relevant supplied knowledge chunk IDs "
+        "in workload_knowledge_citation_ids; this list may be empty. "
+        "The summary must state the supplied deterministic finding state. When there "
+        "are no findings, say that the deterministic analyzer produced no threshold "
+        "findings for the recorded window, then qualify that statement with the "
+        "supplied uncertainties; never call "
+        "the system healthy or safe. Do not repeat "
         "timestamps, percentages, quantities, pod names, or other numbers. "
-        "Keep all generated prose free of digits; immutable numerical claims and "
-        "analysis citations are attached after generation. Copy "
+        "Keep all generated prose free of digits and number words; immutable "
+        "numerical claims and "
+        "analysis citations are attached after generation. In particular, never "
+        "write zero, one, two, three, first, second, or third. Say supplied pod "
+        "series instead of counting pods, and say no throttling was observed "
+        "instead of expressing a zero quantity. Scan every generated sentence for "
+        "digits and number words before returning it. Copy "
         "required_output_identity exactly. Return explanation arrays in source order, "
-        "with one entry per condition, recommendation, and uncertainty. Return "
+        "with one entry per condition, recommendation, and uncertainty. Paraphrase "
+        "each uncertainty meaning as a complete general sentence; do not copy raw "
+        "identifiers or leave blanks where an omitted identifier appeared. Return "
         "parallel "
         "knowledge citation ID arrays for conditions and recommendations. When RAG is "
         "on, cite relevant supplied chunks; keep all citation lists empty when RAG is "
-        "off. Use plain words, avoid numeric words, and never claim that a "
-        "recommendation was applied or validated."
+        "off. Use plain words, avoid numeric words, and do not truncate sentences. "
+        "Never claim that a recommendation was applied or validated."
     )
     user = (
         "EVIDENCE INPUT — USE IT, DO NOT COPY IT AS THE RESPONSE:\n"
@@ -327,6 +399,27 @@ def render_messages(
         + "\nGENERATE THE COMPACT EXPLANATION NOW."
     )
     return ({"role": "system", "content": system}, {"role": "user", "content": user})
+
+
+def _uncertainty_prompt_meaning(source_text: str) -> str:
+    """Project exact source limitations into identifier-free rendering guidance."""
+
+    if source_text.startswith("Analysis is limited to the recorded interval "):
+        return (
+            "The analysis covers only the recorded workload window and may not "
+            "generalize beyond it."
+        )
+    if source_text.startswith("CPU counter samples contain repeated range evaluations"):
+        return (
+            "Peak CPU rates account for repeated range samples and remain limited "
+            "by scrape cadence."
+        )
+    if source_text.startswith("missing_metric_family: kri_http_"):
+        return (
+            "A required HTTP request metric family returned no series, limiting "
+            "request telemetry."
+        )
+    return source_text
 
 
 def messages_digest(messages: Sequence[Mapping[str, str]]) -> str:
@@ -344,10 +437,13 @@ def compact_response_schema(
 
     schema = _CompactLLMResponse.model_json_schema()
     properties = cast(dict[str, Any], schema["properties"])
-    printable_summary = r"^[A-Za-z ,.':;()/-]{1,120}$"
-    printable_explanation = r"^[A-Za-z ,.':;()/-]{1,72}$"
+    printable_summary = r"^[A-Za-z ,.':;()/-]{1,180}$"
+    printable_explanation = r"^[A-Za-z ,.':;()/-]{1,144}$"
+    printable_workload = r"^[A-Za-z ,.':;()/-]{1,700}$"
     summary = cast(dict[str, Any], properties["summary"])
-    summary.update({"pattern": printable_summary, "maxLength": 120})
+    summary.update({"pattern": printable_summary, "maxLength": 180})
+    workload = cast(dict[str, Any], properties["workload_explanation"])
+    workload.update({"pattern": printable_workload, "maxLength": 700})
 
     def exact_array(name: str, count: int) -> None:
         value = cast(dict[str, Any], properties[name])
@@ -373,10 +469,22 @@ def compact_response_schema(
     exact_array(
         "uncertainty_explanations", len(artifact.package.risks_and_uncertainties)
     )
-    concise_strings("problem_explanations", 72)
-    concise_strings("recommendation_explanations", 72)
-    concise_strings("uncertainty_explanations", 72)
+    concise_strings("problem_explanations", 144)
+    concise_strings("recommendation_explanations", 144)
+    concise_strings("uncertainty_explanations", 144)
     allowed = [item.chunk_id for item in artifact.package.evidence_excerpts]
+    workload_citations = cast(
+        dict[str, Any], properties["workload_knowledge_citation_ids"]
+    )
+    workload_citations.update(
+        {
+            "uniqueItems": True,
+            "maxItems": min(3, len(allowed)),
+            "items": {"type": "string", "enum": allowed},
+        }
+    )
+    if rag_mode is RAGMode.OFF:
+        workload_citations["maxItems"] = 0
     for name in (
         "problem_knowledge_citation_ids",
         "recommendation_knowledge_citation_ids",
@@ -398,7 +506,7 @@ def _expand_compact_response(
     artifact: LLMInputArtifact,
     run_id: str,
     rag_mode: RAGMode,
-) -> LLMOutputCandidate:
+) -> LLMOutputCandidateV11:
     package = artifact.package
     if (
         response.run_id != run_id
@@ -435,12 +543,17 @@ def _expand_compact_response(
             for value in knowledge_ids
         )
 
-    return LLMOutputCandidate(
+    return LLMOutputCandidateV11(
         run_id=run_id,
         package_id=package.package_id,
         package_sha256=artifact.package_sha256,
         rag_mode=rag_mode,
         summary=response.summary,
+        workload_explanation=response.workload_explanation,
+        workload_citations=citations(
+            tuple(item.evidence_id for item in package.analysis_evidence),
+            response.workload_knowledge_citation_ids,
+        ),
         problems=tuple(
             ProblemExplanation(
                 condition_id=condition.condition_id,
@@ -513,7 +626,7 @@ class LLMOutputValidator:
 
     def validate(
         self,
-        candidate: LLMOutputCandidate,
+        candidate: LLMOutputCandidate | LLMOutputCandidateV11,
         artifact: LLMInputArtifact,
         run_id: str,
         rag_mode: RAGMode,
@@ -552,6 +665,65 @@ class LLMOutputValidator:
         statistics = {item.statistic_id: item for item in package.statistics}
         evidence_ids = {item.evidence_id for item in package.analysis_evidence}
         excerpt_ids = {item.chunk_id for item in package.evidence_excerpts}
+        if isinstance(candidate, LLMOutputCandidateV11):
+            self._check_prose(
+                candidate.workload_explanation,
+                "workload_explanation",
+                issue,
+            )
+            self._check_citations(
+                candidate.workload_citations,
+                evidence_ids,
+                evidence_ids,
+                excerpt_ids,
+                rag_mode,
+                "workload_citations",
+                issue,
+            )
+            if not package.conditions and _UNSUPPORTED_INCIDENT.search(
+                candidate.workload_explanation
+            ):
+                issue(
+                    "unsupported_incident",
+                    "workload_explanation",
+                    "finding-free analysis cannot assert an incident or "
+                    "resource pressure",
+                )
+            if not package.recommendations and _UNSUPPORTED_ACTION.search(
+                candidate.workload_explanation
+            ):
+                issue(
+                    "unsupported_recommendation",
+                    "workload_explanation",
+                    "explanation cannot add an action absent from deterministic "
+                    "recommendations",
+                )
+            missing_telemetry = any(
+                text.startswith("missing_metric_family:")
+                for text in package.risks_and_uncertainties
+            )
+            explanation_lower = candidate.workload_explanation.lower()
+            coverage_disclosed = any(
+                word in explanation_lower
+                for word in ("missing", "unavailable", "incomplete", "limited")
+            ) or bool(
+                re.search(
+                    r"\bno\s+(?:request|http|application)\s+(?:metrics?|telemetry)\b",
+                    explanation_lower,
+                )
+            )
+            if missing_telemetry and not coverage_disclosed:
+                issue(
+                    "missing_coverage_disclosure",
+                    "workload_explanation",
+                    "missing telemetry must be disclosed in the workload explanation",
+                )
+        else:
+            issue(
+                "workload_explanation_missing",
+                "workload_explanation",
+                "current inference output requires a workload explanation",
+            )
         claim_ids: list[str] = []
         for index, problem in enumerate(candidate.problems):
             location = f"problems[{index}]"
@@ -821,14 +993,18 @@ class InferenceRunner:
             )
 
         raw = generated.content
+        candidate: LLMOutputCandidate | LLMOutputCandidateV11
         try:
             try:
                 compact = _CompactLLMResponse.model_validate_json(raw)
             except ValidationError:
                 # Continue accepting the historical full response shape from
-                # injected/recorded adapters while prompt 1.2 asks Ollama only
-                # for the compact shape.
-                candidate = LLMOutputCandidate.model_validate_json(raw)
+                # injected or recorded adapters while the live prompt asks
+                # Ollama only for the compact shape.
+                try:
+                    candidate = LLMOutputCandidateV11.model_validate_json(raw)
+                except ValidationError:
+                    candidate = LLMOutputCandidate.model_validate_json(raw)
             else:
                 candidate = _expand_compact_response(compact, source, run_id, rag_mode)
         except (ValidationError, ValueError) as error:

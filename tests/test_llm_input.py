@@ -273,7 +273,7 @@ def test_build_bounds_hits_deduplicates_and_truncates_excerpts() -> None:
             "query_id": "condition-cpu-throttling-high",
             "query_kind": EvidenceQueryKind.CONDITION,
             "source_id": "cpu_throttling_high",
-            "analysis_evidence_ids": ("e-series",),
+            "analysis_evidence_ids": ("e-config", "e-series"),
         }
     )
     raw = duplicate_retrieval.model_copy(update={"bundles": (second, query)})
@@ -303,6 +303,33 @@ def test_build_handles_no_findings_and_no_hits() -> None:
     assert empty.retrieval_status is LLMRetrievalStatus.NO_FINDINGS
     assert empty.statistics == ()
     assert empty.analysis_evidence == ()
+
+    query = "Kubernetes guidance for interpreting resource metrics"
+    original = evidence().bundles[0]
+    context_bundle = original.model_copy(
+        update={
+            "query_id": "context-analysis-context",
+            "query_kind": EvidenceQueryKind.CONTEXT,
+            "source_id": "analysis-context",
+            "condition_ids": (),
+            "statistic_ids": ("s-throttle",),
+            "analysis_evidence_ids": ("e-config", "e-series"),
+            "query": query,
+            "retrieval": original.retrieval.model_copy(update={"query": query}),
+        }
+    )
+    context_evidence = empty_evidence.model_copy(update={"bundles": (context_bundle,)})
+    contextual = LLMInputBuilder(clock=lambda: NOW).build(
+        empty_analysis, context_evidence, package_id="llm-context"
+    )
+    assert contextual.retrieval_status is LLMRetrievalStatus.RETRIEVED
+    assert tuple(item.statistic_id for item in contextual.statistics) == ("s-throttle",)
+    assert tuple(item.evidence_id for item in contextual.analysis_evidence) == (
+        "e-config",
+        "e-series",
+    )
+    assert contextual.retrieval_queries[0].query_kind is EvidenceQueryKind.CONTEXT
+    assert contextual.evidence_excerpts
 
     no_hits = LLMInputBuilder(clock=lambda: NOW).build(analysis(), evidence(hits=()))
     assert no_hits.retrieval_status is LLMRetrievalStatus.NO_HITS
@@ -459,7 +486,7 @@ def test_pair_validation_covers_condition_bundles_and_global_bounds() -> None:
         }
     )
     unexpected = evidence(no_findings).model_copy(update={"bundles": (empty_refs,)})
-    with pytest.raises(LLMInputError, match="finding-free"):
+    with pytest.raises(LLMInputError, match="invalid source"):
         LLMInputBuilder._validate_pair(no_findings, unexpected)
 
     too_many = evidence().model_copy(update={"bundles": (original,) * 51})
@@ -712,5 +739,6 @@ def test_llm_contracts_reject_malformed_identity_order_and_references() -> None:
     )
     empty["retrieval_queries"] = [base["retrieval_queries"][0]]
     empty["retrieval_queries"][0]["included_hit_count"] = 0
+    empty["retrieval_status"] = "no_hits"
     with pytest.raises(ValidationError, match="finding-free"):
         LLMInputPackage.model_validate(empty)

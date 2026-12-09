@@ -1,404 +1,109 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type PipelineApi } from "./api";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { PipelineApi } from "./api";
 import { App } from "./App";
-import type {
-  AnalysisReport,
-  LLMInputPackage,
-  LLMInputSummary,
-  ObservationSnapshot,
-  ObservationSummary,
-  OperationalEvidencePackage,
-  RawMetricsSnapshot,
-} from "./types";
+import type { BackendOperation, InferenceRunArtifact } from "./types";
 
-const observation = {
-  observation_id: "obs-ui-test",
-  created_at: "2026-11-01T10:02:00Z",
-  quality_report: { status: "complete", issues: [] },
-  normalized_series: [],
-  provenance: { source_digest_sha256: "a".repeat(64) },
-} as ObservationSnapshot;
-
-beforeEach(() => vi.spyOn(window, "confirm").mockReturnValue(true));
-afterEach(() => vi.useRealTimers());
-
-const observationSummary = {
-  observation_id: "obs-ui-test",
-  created_at: "2026-11-01T10:02:00Z",
-  identity: {
-    cluster: "kind-test",
-    namespace: "payments",
-    deployment_name: "kri-workload",
-    deployment_uid: "uid-1",
-  },
-  interval_start: "2026-11-01T10:00:00Z",
-  interval_end: "2026-11-01T10:01:00Z",
-  quality_status: "complete",
-  issue_count: 0,
-  normalized_series_count: 2,
-  sample_count: 4,
-} as ObservationSummary;
-
-const analysis = {
-  analysis_id: "analysis-ui-test",
-  observation_id: "obs-ui-test",
-  created_at: "2026-11-01T10:03:00Z",
-  sufficiency: "sufficient",
-  statistics: [],
-  conditions: [
-    {
-      condition_id: "cpu-pressure",
-      condition_type: "cpu_limit_pressure",
-      severity: "warning",
-      message: "CPU approaches its configured limit",
-      observed_value: 0.9,
-      threshold: 0.8,
-    },
-  ],
-  recommendations: [
-    {
-      recommendation_id: "cpu-limit",
-      resource: "cpu_limit",
-      current_value: "100m",
-      recommended_value: "160m",
-      rationale: "Provide bounded headroom.",
-      requires_approval: true,
-    },
-  ],
-  risks_and_uncertainties: ["Finite observation window."],
-} as AnalysisReport;
-
+const digest = (character: string) => character.repeat(64);
 const evidence = {
-  analysis_id: "analysis-ui-test",
-  observation_id: "obs-ui-test",
-  created_at: "2026-11-01T10:04:00Z",
-  bundles: [
-    {
-      query_id: "query-1",
-      query_kind: "recommendation",
-      query: "CPU limit guidance",
-      retrieval: {
-        hits: [
-          {
-            score: 0.91,
-            semantic_score: 0.9,
-            lexical_match_ratio: 0.96,
-            chunk: {
-              chunk_id: "cpu-doc-chunk-1",
-              document_id: "cpu-doc",
-              document_title: "CPU limits",
-              section: "Diagnosis",
-              verification_status: "verified",
-              text: "Confirm sustained throttling before changing a limit.",
-              sources: [{ title: "Kubernetes docs", uri: "https://kubernetes.io/" }],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as OperationalEvidencePackage;
+  schema_version: "1.0", analysis_id: "fresh-analysis", observation_id: "fresh-observation", created_at: "2026-12-08T10:00:00Z",
+  bundles: [{ query_id: "query-1", query_kind: "condition", query: "CPU throttling", retrieval: { hits: [{ score: .91, semantic_score: .9, lexical_match_ratio: .8, chunk: { chunk_id: "cpu-1", document_id: "cpu-guide", document_title: "CPU guide", section: "Diagnosis", verification_status: "verified", text: "Check sustained throttling.", sources: [{ title: "Kubernetes", uri: "https://kubernetes.io/docs/" }] } }] } }],
+};
+const operation = {
+  schema_version: "1.0", operation_id: "placeholder", idempotency_key: "placeholder", operation_type: "inference", status: "succeeded", created_at: "2026-12-08T10:00:00Z", started_at: "2026-12-08T10:00:00Z", ended_at: "2026-12-08T10:01:00Z", deadline_at: "2026-12-08T10:10:00Z", timeout_seconds: 600, progress: { completed: 1, total: 1, message: "complete" }, cancel_requested_at: null, request_sha256: digest("a"), recovery_count: 0, revision: 3, result: { artifact_type: "inference", artifact_id: "placeholder", artifact_sha256: digest("b") }, failure: null,
+} as BackendOperation;
 
-const llmInput = {
-  package_id: "llm-input-ui-test",
-  analysis_id: "analysis-ui-test",
-  observation_id: "obs-ui-test",
-  created_at: "2026-11-01T10:05:00Z",
-  sufficiency: "sufficient",
-  retrieval_status: "retrieved",
-  analysis_digest_sha256: "b".repeat(64),
-  operational_evidence_digest_sha256: "c".repeat(64),
-  statistics: [],
-  conditions: [],
-  recommendations: [],
-  risks_and_uncertainties: [],
-  retrieval_queries: [{}],
-  retrieval_hits: [{}],
-  evidence_excerpts: [{}],
-} as LLMInputPackage;
-
-const llmSummary = {
-  package_id: "llm-input-ui-test",
-  created_at: "2026-11-01T10:05:00Z",
-  analysis_id: "analysis-ui-test",
-  observation_id: "obs-ui-test",
-  sufficiency: "sufficient",
-  retrieval_status: "retrieved",
-  statistic_count: 1,
-  condition_count: 1,
-  recommendation_count: 1,
-  uncertainty_count: 1,
-  query_count: 1,
-  hit_reference_count: 1,
-  excerpt_count: 1,
-  package_sha256: "d".repeat(64),
-} as LLMInputSummary;
-
-function fakeApi(overrides: Partial<PipelineApi> = {}): PipelineApi {
+function clientFixture(options: { ready?: boolean; accepted?: boolean; hits?: boolean } = {}): PipelineApi {
+  const ready = options.ready ?? true; const accepted = options.accepted ?? true; const hits = options.hits ?? true;
+  let runId = ""; let operationId = "";
   return {
-    health: vi.fn().mockResolvedValue({ status: "ok", api_version: "v1" }),
-    readiness: vi.fn().mockResolvedValue({
-      schema_version: "1.0",
-      status: "ready",
-      checks: [{ name: "prometheus", status: "ready", checked_at: "2026-11-01T10:00:00Z", message: "ready" }],
-    }),
-    deployWorkload: vi.fn().mockResolvedValue(undefined),
-    deleteWorkload: vi.fn().mockResolvedValue(undefined),
-    getWorkload: vi.fn(),
-    startLoad: vi.fn(),
-    getLoad: vi.fn(),
-    stopLoad: vi.fn().mockResolvedValue({
-      schema_version: "1.1",
-      experiment_id: "exp-ui-test",
-      lifecycle_state: "stopped",
-      start_timestamp: "2026-11-01T10:00:00Z",
-      job_uid: "job-uid-1",
-      job_start_timestamp: "2026-11-01T10:00:01Z",
-      end_timestamp: "2026-11-01T10:01:00Z",
-      termination_reason: "UserStopped",
-      termination_message: "Load Job deleted by an explicit stop request.",
-      termination_source: "controller",
-      load_summary: null,
-    }),
-    queryMetrics: vi.fn(),
-    createObservation: vi.fn().mockResolvedValue(observation),
-    getObservation: vi.fn().mockResolvedValue(observation),
-    getObservationSummary: vi.fn().mockResolvedValue(observationSummary),
-    analyze: vi.fn().mockResolvedValue(analysis),
-    retrieveEvidence: vi.fn().mockResolvedValue(evidence),
-    createLLMInput: vi.fn().mockResolvedValue(llmInput),
-    getLLMInput: vi.fn().mockResolvedValue(llmInput),
-    getLLMInputSummary: vi.fn().mockResolvedValue(llmSummary),
-    submitOperation: vi.fn(),
-    listOperations: vi.fn().mockResolvedValue({ schema_version: "1.0", operations: [], total_count: 0, next_cursor: null }),
+    readiness: vi.fn().mockResolvedValue({ schema_version: "1.0", status: ready ? "ready" : "not_ready", checks: [{ name: "ollama", status: ready ? "ready" : "not_ready", checked_at: "2026-12-08T10:00:00Z", message: ready ? "ready" : "offline" }] }),
+    createObservation: vi.fn().mockImplementation((_range, observationId) => Promise.resolve({ observation_id: observationId, created_at: "2026-12-08T10:00:00Z", quality_report: { status: "complete", issues: [] }, normalized_series: [], provenance: { source_digest_sha256: digest("c") } })),
+    analyze: vi.fn().mockImplementation((observationId, analysisId) => Promise.resolve({ analysis_id: analysisId, observation_id: observationId, created_at: "2026-12-08T10:00:01Z", sufficiency: "sufficient", statistics: [], conditions: [{ condition_id: "cpu-pressure", condition_type: "cpu", severity: "warning", message: "pressure", observed_value: 1, threshold: .8 }], recommendations: [], risks_and_uncertainties: ["short window"] })),
+    retrieveEvidence: vi.fn().mockResolvedValue(hits ? evidence : { ...evidence, bundles: [] }),
+    createLLMInput: vi.fn().mockImplementation((_analysis, _evidence, packageId) => Promise.resolve({ package_id: packageId, analysis_id: "fresh-analysis", observation_id: "fresh-observation", created_at: "2026-12-08T10:00:02Z", sufficiency: "sufficient", retrieval_status: "retrieved", analysis_digest_sha256: digest("d"), operational_evidence_digest_sha256: digest("e"), statistics: [], conditions: [], recommendations: [], risks_and_uncertainties: [], retrieval_queries: [], retrieval_hits: [], evidence_excerpts: [{}] })),
+    getLLMInputSummary: vi.fn().mockImplementation((packageId) => Promise.resolve({ package_id: packageId, created_at: "2026-12-08T10:00:02Z", analysis_id: "fresh-analysis", observation_id: "fresh-observation", sufficiency: "sufficient", retrieval_status: "retrieved", statistic_count: 1, condition_count: 1, recommendation_count: 0, uncertainty_count: 1, query_count: 1, hit_reference_count: 1, excerpt_count: 1, package_sha256: digest("f") })),
+    submitOperation: vi.fn().mockImplementation((_type, submittedOperationId, input) => { operationId = submittedOperationId; runId = input.run_id as string; return Promise.resolve({ ...operation, operation_id: operationId, idempotency_key: operationId, result: { ...operation.result!, artifact_id: runId } }); }),
     getOperation: vi.fn(),
-    cancelOperation: vi.fn(),
-    listArtifacts: vi.fn().mockResolvedValue({ schema_version: "1.0", entries: [], total_count: 0, next_cursor: null }),
-    inspectArtifact: vi.fn(),
-    getLineage: vi.fn(),
-    traverseLineage: vi.fn(),
-    ...overrides,
-  };
+    getInferenceRun: vi.fn().mockImplementation(() => Promise.resolve({ run_id: runId, status: accepted ? "accepted" : "rejected", requested_at: "2026-12-08T10:00:03Z", started_at: "2026-12-08T10:00:03Z", ended_at: "2026-12-08T10:01:00Z", package_id: expect.anything(), package_sha256: digest("f"), rag_mode: "on", ollama_url: "http://127.0.0.1:11434", model_name: "qwen3:4b", model_digest: digest("1"), prompt_sha256: digest("2"), raw_response_sha256: digest("3"), prompt_eval_count: 100, eval_count: 80, total_duration_ns: 1, candidate: { run_id: runId, package_id: "input", package_sha256: digest("f"), rag_mode: "on", summary: "Fresh CPU explanation.", workload_explanation: "CPU pressure was observed with partial monitoring coverage.", workload_citations: [{ source: "knowledge_chunk", source_id: "cpu-1" }], problems: [{ condition_id: "cpu-pressure", explanation: "CPU pressure was observed.", numerical_claims: [], citations: [{ source: "knowledge_chunk", source_id: "cpu-1" }] }], recommendations: [], uncertainties: [], approval_required: true }, validation: { validator_version: "1.0", run_id: runId, package_id: "input", package_sha256: digest("f"), candidate_sha256: digest("4"), validated_at: "2026-12-08T10:01:00Z", passed: accepted, issues: accepted ? [] : [{ code: "bad_citation", location: "summary", message: "Unsupported citation" }] }, accepted_output: accepted ? { candidate_sha256: digest("4"), validation_sha256: digest("5") } : null, failure: null } as unknown as InferenceRunArtifact)),
+  } as unknown as PipelineApi;
 }
 
-describe("M11 pipeline interface", () => {
-  it("polls running experiments and renders terminal provenance", async () => {
-    vi.useFakeTimers();
-    const running = {
-      schema_version: "1.1",
-      experiment_id: "exp-auto-sync",
-      lifecycle_state: "running",
-      start_timestamp: "2026-11-01T10:00:00Z",
-      job_uid: null,
-      job_start_timestamp: null,
-      end_timestamp: null,
-      termination_reason: null,
-      termination_message: null,
-      termination_source: null,
-      load_summary: null,
-    } as const;
-    const completed = {
-      ...running,
-      job_uid: "job-uid-1",
-      job_start_timestamp: "2026-11-01T10:00:01Z",
-      end_timestamp: "2026-11-01T10:01:00Z",
-      lifecycle_state: "succeeded",
-      termination_reason: "CompletionsReached",
-      termination_message: "Job completed",
-      termination_source: "kubernetes",
-      schema_version: "1.2",
-      load_summary: {
-        schema_version: "1.1",
-        execution_status: "completed",
-        execution_failure_reason: null,
-        exit_code: 0,
-        requests_started: 100,
-        requests_completed: 100,
-        requests_succeeded: 96,
-        request_failures: 1,
-        request_timeouts: 3,
-        stuck_workers: 0,
-      },
-    } as const;
-    const client = fakeApi({
-      startLoad: vi.fn().mockResolvedValue(running),
-      getLoad: vi.fn().mockResolvedValue(completed),
+describe("LLM Generation Playground", () => {
+  it("runs the fresh pipeline and renders validated output with immutable identities", async () => {
+    const client = clientFixture();
+    // Bind the artifact to the dynamically generated package ID.
+    vi.mocked(client.getInferenceRun).mockImplementation(async (runId) => {
+      const packageId = vi.mocked(client.getLLMInputSummary).mock.calls[0][0];
+      const base = await clientFixture().getInferenceRun(runId);
+      return { ...base, run_id: runId, package_id: packageId, candidate: { ...base.candidate!, run_id: runId, package_id: packageId }, validation: { ...base.validation!, run_id: runId, package_id: packageId } };
     });
-    render(<App client={client} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Start load" }));
-    await act(async () => Promise.resolve());
-    await act(async () => vi.advanceTimersByTimeAsync(2_000));
-
-    expect(client.getLoad).toHaveBeenCalledWith("exp-auto-sync");
-    expect(screen.getByTestId("experiment-status")).toHaveTextContent("succeeded");
-    expect(screen.getByTestId("experiment-status")).toHaveTextContent(
-      "CompletionsReached · kubernetes",
-    );
-    expect(screen.getByTestId("experiment-status")).toHaveTextContent(
-      "Client outcomes: 96 succeeded · 1 failed · 3 timed out · 0 stuck",
-    );
-    expect(screen.getByTestId("experiment-status")).toHaveTextContent(
-      "2026-11-01T10:01:00Z",
-    );
-    vi.useRealTimers();
+    render(<App client={client} pollIntervalMs={0} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
+    expect(await screen.findByText("CPU pressure was observed with partial monitoring coverage.")).toBeInTheDocument();
+    expect(screen.getByText("VALIDATED", { selector: ".validation" })).toBeInTheDocument();
+    expect(screen.getByText("CPU guide")).toBeInTheDocument();
+    expect(screen.getByText("qwen3:4b")).toBeInTheDocument();
+    expect(screen.getByText(/^fresh-operation-/)).toBeInTheDocument();
+    expect(client.submitOperation).toHaveBeenCalledWith("inference", expect.stringMatching(/^fresh-operation-/), expect.objectContaining({ rag_mode: "on", run_id: expect.stringMatching(/^fresh-inference-/) }), 600);
   });
 
-  it("shows automatic experiment reconciliation failures", async () => {
-    vi.useFakeTimers();
-    const running = {
-      schema_version: "1.1",
-      experiment_id: "exp-auto-error",
-      lifecycle_state: "running",
-      start_timestamp: "2026-11-01T10:00:00Z",
-      job_uid: null,
-      job_start_timestamp: null,
-      end_timestamp: null,
-      termination_reason: null,
-      termination_message: null,
-      termination_source: null,
-      load_summary: null,
-    } as const;
-    const failure = new ApiError(
-      "Refresh load",
-      502,
-      "external_dependency_error",
-      "Job status unavailable",
-    );
-    const client = fakeApi({
-      startLoad: vi.fn().mockResolvedValue(running),
-      getLoad: vi.fn().mockRejectedValue(failure),
+  it("fails closed before collection when dependencies are not ready", async () => {
+    const client = clientFixture({ ready: false }); render(<App client={client} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("ollama: offline");
+    expect(client.createObservation).not.toHaveBeenCalled();
+  });
+
+  it("does not invoke Qwen3 when verified RAG evidence is absent", async () => {
+    const client = clientFixture({ hits: false }); render(<App client={client} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("no verified Qdrant evidence");
+    expect(client.submitOperation).not.toHaveBeenCalled();
+  });
+
+  it("keeps rejected generation out of the answer window", async () => {
+    const client = clientFixture({ accepted: false });
+    vi.mocked(client.getInferenceRun).mockImplementation(async (runId) => {
+      const packageId = vi.mocked(client.getLLMInputSummary).mock.calls[0][0];
+      const base = await clientFixture({ accepted: false }).getInferenceRun(runId);
+      return { ...base, run_id: runId, package_id: packageId, candidate: { ...base.candidate!, run_id: runId, package_id: packageId }, validation: { ...base.validation!, run_id: runId, package_id: packageId } };
     });
-    render(<App client={client} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Start load" }));
-    await act(async () => Promise.resolve());
-    await act(async () => vi.advanceTimersByTimeAsync(2_000));
-
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Refresh load: HTTP 502 · external_dependency_error: Job status unavailable",
-    );
+    render(<App client={client} pollIntervalMs={0} />); fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
+    expect(await screen.findByText("No validated answer is available.")).toBeInTheDocument();
+    expect(screen.getByText("REJECTED", { selector: ".validation" })).toBeInTheDocument();
+    expect(screen.queryByText("Fresh CPU explanation.")).not.toBeInTheDocument();
   });
 
-  it("chains exact observation, analysis, evidence, and package contracts", async () => {
-    const user = userEvent.setup();
-    const client = fakeApi();
-    render(<App client={client} />);
-    await user.clear(screen.getByLabelText("Observation ID"));
-    await user.type(screen.getByLabelText("Observation ID"), "obs-ui-test");
-
-    await user.click(screen.getByRole("button", { name: "Collect observation" }));
-    expect(await screen.findByText("4", { selector: "strong" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Run M5 analysis" }));
-    expect(await screen.findByText("CPU approaches its configured limit")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Retrieve M8 evidence" }));
-    expect(await screen.findByText("CPU limit guidance")).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Package ID"));
-    await user.type(screen.getByLabelText("Package ID"), "llm-input-ui-test");
-    await user.click(screen.getByRole("button", { name: "Create M9 package" }));
-
-    await waitFor(() => expect(client.retrieveEvidence).toHaveBeenCalledWith(analysis));
-    expect(client.createLLMInput).toHaveBeenCalledWith(
-      analysis,
-      evidence,
-      "llm-input-ui-test",
-    );
-    expect(await screen.findByText(/sha256 d{64}/)).toBeInTheDocument();
-  });
-
-  it("keeps stopping load independent from application deletion", async () => {
-    const user = userEvent.setup();
-    const client = fakeApi();
-    render(<App client={client} />);
-    await user.type(screen.getByLabelText("Experiment ID"), "exp-ui-test");
-    await user.click(screen.getByRole("button", { name: "Stop load only" }));
-
-    expect(client.stopLoad).toHaveBeenCalledWith("exp-ui-test");
-    expect(client.deleteWorkload).not.toHaveBeenCalled();
-    expect(await screen.findByText("stopped")).toBeInTheDocument();
-  });
-
-  it("renders timestamped metrics and reports missing data without zero fill", async () => {
-    const user = userEvent.setup();
-    const metrics = {
-      collected_at: "2026-11-01T10:02:00Z",
-      interval_start: "2026-11-01T10:00:00Z",
-      interval_end: "2026-11-01T10:01:00Z",
-      identity: observationSummary.identity,
-      series: [
-        {
-          metric_name: "container_cpu_usage_seconds_total",
-          labels: { pod: "kri-workload-a" },
-          unit: "seconds",
-          samples: [
-            { timestamp: "2026-11-01T10:00:00Z", value: 1 },
-            { timestamp: "2026-11-01T10:00:05Z", value: 2 },
+  it("shows one finding-free result and concise coverage notes", async () => {
+    const client = clientFixture();
+    vi.mocked(client.getInferenceRun).mockImplementation(async (runId) => {
+      const packageId = vi.mocked(client.getLLMInputSummary).mock.calls[0][0];
+      const base = await clientFixture().getInferenceRun(runId);
+      return {
+        ...base,
+        run_id: runId,
+        package_id: packageId,
+        candidate: {
+          ...base.candidate!, run_id: runId, package_id: packageId, problems: [], recommendations: [],
+          uncertainties: [
+            { uncertainty_id: "uncertainty-1", explanation: "The result is limited to the recorded window.", source_text: "Analysis is limited to the recorded interval start through end." },
+            { uncertainty_id: "uncertainty-2", explanation: "CPU sampling limits peak precision.", source_text: "CPU counter samples contain repeated range evaluations for pod-a/application." },
+            { uncertainty_id: "uncertainty-3", explanation: "CPU sampling limits peak precision.", source_text: "CPU counter samples contain repeated range evaluations for pod-b/application." },
+            { uncertainty_id: "uncertainty-4", explanation: "Request latency is unavailable.", source_text: "missing_metric_family: kri_http_request_duration_seconds_bucket: query returned no series" },
+            { uncertainty_id: "uncertainty-5", explanation: "Request counts are unavailable.", source_text: "missing_metric_family: kri_http_requests_total: query returned no series" },
           ],
         },
-      ],
-      missing_data: [
-        { source: "prometheus", field: "kri_http_request_errors_total", reason: "no series returned" },
-      ],
-    } as RawMetricsSnapshot;
-    render(<App client={fakeApi({ queryMetrics: vi.fn().mockResolvedValue(metrics) })} />);
-    await user.click(screen.getByRole("button", { name: "Query live metrics" }));
-
-    expect(await screen.findByText("Missing data — not zero")).toBeInTheDocument();
-    expect(screen.getAllByText(/no series returned/)).not.toHaveLength(0);
-    expect(screen.getByRole("img", { name: /container_cpu_usage_seconds_total trace/ })).toBeInTheDocument();
-  });
-
-  it("keeps analysis usable while RAG is disabled", async () => {
-    const user = userEvent.setup();
-    render(<App client={fakeApi()} />);
-    await user.click(screen.getByLabelText("Enable RAG"));
-
-    expect(screen.getByRole("button", { name: "Retrieve M8 evidence" })).toBeDisabled();
-    expect(screen.getByText(/M8 and M9 are intentionally paused/)).toBeInTheDocument();
-  });
-
-  it("shows structured operation errors", async () => {
-    const user = userEvent.setup();
-    const failure = new ApiError(
-      "Deploy workload",
-      502,
-      "external_dependency_error",
-      "kubectl failed",
-      ["context unavailable"],
-    );
-    render(<App client={fakeApi({ deployWorkload: vi.fn().mockRejectedValue(failure) })} />);
-    await user.click(screen.getByRole("button", { name: "Deploy / update" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Deploy workload: HTTP 502 · external_dependency_error: kubectl failed — context unavailable",
-    );
-  });
-
-  it("requires explicit confirmation before Kubernetes mutations", async () => {
-    const user = userEvent.setup();
-    const client = fakeApi();
-    const confirmMutation = vi.fn().mockReturnValue(false);
-    render(<App client={client} confirmMutation={confirmMutation} />);
-
-    await user.click(screen.getByRole("button", { name: "Deploy / update" }));
-
-    expect(confirmMutation).toHaveBeenCalledWith(expect.stringContaining("payments/kri-workload"));
-    expect(client.deployWorkload).not.toHaveBeenCalled();
-  });
-
-  it("reports FastAPI startup failures immediately", async () => {
-    const failure = new ApiError(
-      "Connect to FastAPI",
-      null,
-      "network_error",
-      "connection refused",
-    );
-    render(<App client={fakeApi({ health: vi.fn().mockRejectedValue(failure) })} />);
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "FastAPI unavailable — Connect to FastAPI: network_error: connection refused",
-    );
+        validation: { ...base.validation!, run_id: runId, package_id: packageId },
+      };
+    });
+    render(<App client={client} pollIntervalMs={0} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
+    expect(await screen.findByText("CPU pressure was observed with partial monitoring coverage.")).toBeInTheDocument();
+    expect(screen.getByText("Data coverage")).toBeInTheDocument();
+    expect(screen.getByText(/Application request metrics were unavailable/)).toBeInTheDocument();
+    expect(screen.queryByText(/affected pod scopes/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/missing metric families/)).not.toBeInTheDocument();
+    expect(screen.queryAllByText("CPU sampling limits peak precision.")).toHaveLength(0);
   });
 });

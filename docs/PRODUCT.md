@@ -85,9 +85,16 @@ M12–M17 completed all backend, ML, retrieval, validation, controlled
 experimentation, lineage, API, and reliability work. Their acceptance evidence
 is recorded in `docs/PROGRESS.md`.
 
-M18 replaced the disposable testing interface with the final
-production-oriented React experience over the accepted backend contracts and
-passed real-browser acceptance.
+M18 replaced the disposable testing interface with a production-oriented React
+experience over the accepted backend contracts and passed real-browser
+acceptance. The current client is intentionally narrower: one LLM Generation
+Playground runs a new observation, deterministic analysis, RAG retrieval,
+validated input construction, durable local Qwen3 inference, and independent
+output validation. Its main answer explains the observed CPU, memory,
+configuration, and monitoring coverage even when no deterministic threshold
+finding exists; limitations and verified sources remain separate. It exposes
+the resulting identities and evidence without offering Kubernetes or experiment
+mutations.
 
 ## Final Scope Boundary
 

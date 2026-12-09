@@ -1086,10 +1086,11 @@ class KnowledgeRetrievalResult(ContractModel):
 
 
 class EvidenceQueryKind(StrEnum):
-    """M5 finding category that requested operational knowledge."""
+    """M5 analysis category that requested operational knowledge."""
 
     RECOMMENDATION = "recommendation"
     CONDITION = "condition"
+    CONTEXT = "context"
 
 
 class OperationalEvidenceBundle(ContractModel):
@@ -1100,7 +1101,7 @@ class OperationalEvidenceBundle(ContractModel):
     source_id: str = Field(min_length=1)
     analysis_id: str = Field(min_length=1)
     observation_id: str = Field(min_length=1)
-    condition_ids: tuple[str, ...] = Field(min_length=1)
+    condition_ids: tuple[str, ...]
     statistic_ids: tuple[str, ...] = Field(min_length=1)
     analysis_evidence_ids: tuple[str, ...] = Field(min_length=1)
     query: str = Field(min_length=1)
@@ -1117,6 +1118,13 @@ class OperationalEvidenceBundle(ContractModel):
         ):
             if len(values) != len(set(values)):
                 raise ValueError(f"evidence bundle contains duplicate {name} IDs")
+        if self.query_kind is EvidenceQueryKind.CONTEXT:
+            if self.condition_ids or self.source_id != "analysis-context":
+                raise ValueError(
+                    "context evidence must use the analysis context source"
+                )
+        elif not self.condition_ids:
+            raise ValueError("finding evidence requires condition references")
         return self
 
 
@@ -1170,7 +1178,7 @@ class LLMRetrievalQuery(ContractModel):
     query_kind: EvidenceQueryKind
     source_id: str = Field(min_length=1)
     query: str = Field(min_length=1)
-    condition_ids: tuple[str, ...] = Field(min_length=1)
+    condition_ids: tuple[str, ...]
     statistic_ids: tuple[str, ...] = Field(min_length=1)
     analysis_evidence_ids: tuple[str, ...] = Field(min_length=1)
     retrieved_hit_count: int = Field(ge=0, le=20)
@@ -1180,6 +1188,11 @@ class LLMRetrievalQuery(ContractModel):
     def included_hits_do_not_exceed_retrieved(self) -> "LLMRetrievalQuery":
         if self.included_hit_count > self.retrieved_hit_count:
             raise ValueError("included retrieval hits cannot exceed retrieved hits")
+        if self.query_kind is EvidenceQueryKind.CONTEXT:
+            if self.condition_ids or self.source_id != "analysis-context":
+                raise ValueError("context query must use the analysis context source")
+        elif not self.condition_ids:
+            raise ValueError("finding query requires condition references")
         return self
 
 
@@ -1309,6 +1322,12 @@ class LLMInputPackage(ContractModel):
             for recommendation in self.recommendations
             for reference in recommendation.statistic_ids
         )
+        required_statistics.update(
+            reference
+            for query in self.retrieval_queries
+            if query.query_kind is EvidenceQueryKind.CONTEXT
+            for reference in query.statistic_ids
+        )
         statistic_by_id = {item.statistic_id: item for item in self.statistics}
         if set(statistic_by_id) != required_statistics:
             raise ValueError("LLM input statistics are not the minimal finding closure")
@@ -1367,18 +1386,21 @@ class LLMInputPackage(ContractModel):
         has_findings = bool(self.conditions or self.recommendations)
         has_hits = bool(self.retrieval_hits)
         expected_status = (
-            LLMRetrievalStatus.NO_FINDINGS
-            if not has_findings
-            else LLMRetrievalStatus.RETRIEVED
+            LLMRetrievalStatus.RETRIEVED
             if has_hits
             else LLMRetrievalStatus.NO_HITS
+            if has_findings or self.retrieval_queries
+            else LLMRetrievalStatus.NO_FINDINGS
         )
         if self.retrieval_status is not expected_status:
             raise ValueError("LLM input retrieval status does not match content")
         if has_findings and not self.retrieval_queries:
             raise ValueError("findings require retrieval query trace")
-        if not has_findings and self.retrieval_queries:
-            raise ValueError("finding-free input cannot contain retrieval queries")
+        if not has_findings and any(
+            query.query_kind is not EvidenceQueryKind.CONTEXT
+            for query in self.retrieval_queries
+        ):
+            raise ValueError("finding-free input can only contain context queries")
         return self
 
 
@@ -1498,7 +1520,7 @@ class GeneratedUncertainty(ContractModel):
 
 
 class LLMOutputCandidate(ContractModel):
-    """Untrusted structured Qwen3 output before independent validation."""
+    """Historical schema-1.0 Qwen3 output retained for immutable replay."""
 
     schema_version: Literal["1.0"] = SCHEMA_VERSION
     run_id: str
@@ -1510,6 +1532,26 @@ class LLMOutputCandidate(ContractModel):
     recommendations: tuple[RecommendationExplanation, ...]
     uncertainties: tuple[GeneratedUncertainty, ...]
     approval_required: Literal[True]
+
+
+class LLMOutputCandidateV11(ContractModel):
+    """Schema-1.1 Qwen3 output with a general evidence-grounded explanation."""
+
+    schema_version: Literal["1.1"] = "1.1"
+    run_id: str
+    package_id: str
+    package_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    rag_mode: RAGMode
+    summary: str = Field(min_length=1)
+    workload_explanation: str = Field(min_length=1)
+    workload_citations: tuple[GeneratedCitation, ...]
+    problems: tuple[ProblemExplanation, ...]
+    recommendations: tuple[RecommendationExplanation, ...]
+    uncertainties: tuple[GeneratedUncertainty, ...]
+    approval_required: Literal[True]
+
+
+AnyLLMOutputCandidate = LLMOutputCandidate | LLMOutputCandidateV11
 
 
 class ValidationIssue(ContractModel):
@@ -1585,7 +1627,7 @@ class InferenceRunArtifact(ContractModel):
     prompt_eval_count: int | None = Field(default=None, ge=0)
     eval_count: int | None = Field(default=None, ge=0)
     total_duration_ns: int | None = Field(default=None, ge=0)
-    candidate: LLMOutputCandidate | None = None
+    candidate: AnyLLMOutputCandidate | None = None
     validation: LLMValidationReport | None = None
     accepted_output: AcceptedLLMOutput | None = None
     failure: InferenceFailure | None = None
