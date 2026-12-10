@@ -55,7 +55,7 @@ function clientFixture(options: { ready?: boolean; hits?: boolean; accepted?: bo
 }
 
 function approveAndRun() {
-  fireEvent.click(screen.getByRole("button", { name: "Execute Experiment & Analysis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start Experiment & Analysis" }));
 }
 
 describe("Kubernetes LLM Experiment Playground", () => {
@@ -159,15 +159,34 @@ describe("Kubernetes LLM Experiment Playground", () => {
 
   it("keeps resource and load presets independent with one execution action", () => {
     render(<App client={clientFixture()} pollIntervalMs={0} scrapeWaitMs={0} />);
-    fireEvent.click(screen.getByRole("radio", { name: /High/ }));
-    fireEvent.click(screen.getByRole("radio", { name: /Light/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "High resources" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Low load" }));
     expect(screen.getAllByText("500m").length).toBeGreaterThan(0);
     expect(screen.getAllByText("2 req/s").length).toBeGreaterThan(0);
-    const execute = screen.getByRole("button", { name: "Execute Experiment & Analysis" });
+    const execute = screen.getByRole("button", { name: "Start Experiment & Analysis" });
     expect(execute).toBeEnabled();
     expect(screen.queryByRole("heading", { name: "Review & Confirm" })).not.toBeInTheDocument();
     const loadHeading = screen.getByRole("heading", { name: "Load Experiment" });
     expect(loadHeading.compareDocumentPosition(execute) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("renders the aligned two-column dashboard structure and four-card preset rows", () => {
+    const { container } = render(<App client={clientFixture()} pollIntervalMs={0} scrapeWaitMs={0} />);
+
+    const dashboard = container.querySelector(".dashboard-grid");
+    const experiments = container.querySelector(".experiments-column");
+    const analysis = container.querySelector(".analysis-column");
+    expect(dashboard).toContainElement(experiments as HTMLElement);
+    expect(dashboard).toContainElement(analysis as HTMLElement);
+    expect(experiments?.children).toHaveLength(4);
+    expect(analysis?.children).toHaveLength(4);
+    expect(screen.getByRole("heading", { name: "Application Resources" }).closest("details")).toHaveAttribute("open");
+    expect(screen.getByRole("heading", { name: "Load Experiment" }).closest("details")).toHaveAttribute("open");
+    expect(screen.getByRole("heading", { name: "Application Resources" }).closest("details")?.querySelectorAll(".preset-card")).toHaveLength(4);
+    expect(screen.getByRole("heading", { name: "Load Experiment" }).closest("details")?.querySelectorAll(".preset-card")).toHaveLength(4);
+    expect(screen.getByRole("heading", { name: "Pipeline Board" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Graphs" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Evidence & Sources" })).toBeInTheDocument();
   });
 
   it("runs the approved experiment and renders actual metrics, validated prose, and complete RAG identity", async () => {

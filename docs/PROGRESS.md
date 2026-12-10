@@ -4,6 +4,12 @@
 M18 — Final production-oriented React UI (complete and accepted)
 
 ## Completed
+- The M18 playground now uses a responsive 50/50 Experiments and Analysis CSS
+  grid. Shared subgrid rows align Application Resources with Pipeline Board,
+  Load Experiment with LLM Answer, and the reserved Graphs area with Evidence &
+  Sources; below the desktop breakpoint the complete columns stack without
+  horizontal overflow. Existing experiment, inference, validation, provenance,
+  and RAG behavior is unchanged.
 - The experiment playground now keeps deterministic scenario tags and
   workload-adaptive resource recommendations visible when Qwen generation fails
   or times out; it never substitutes deterministic text for an unavailable LLM
