@@ -90,8 +90,8 @@ experience over the accepted backend contracts and passed real-browser
 acceptance. The current single-page Kubernetes LLM Experiment Playground uses
 an aligned two-column Experiments and Analysis dashboard with paired resource/
 pipeline, load/answer, and graphs/evidence rows. It offers independent, bounded
-resource and load presets that display every exact value. Pressing the single
-Start Experiment & Analysis button explicitly authorizes
+resource and load presets plus inline Custom values validated against the
+backend contracts. Pressing the single Start Experiment & Analysis button explicitly authorizes
 the selected Deployment change and one bounded disposable load Job before the
 UI sends the existing mutation-approval header. An authorized run verifies
 rollout and restart stability, records the load result, collects a fresh

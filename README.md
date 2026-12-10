@@ -126,10 +126,10 @@ The development configuration pins the accepted
 caches do not provide the load execution summary required for strict Job
 reconciliation.
 The single-page Kubernetes LLM Experiment Playground uses an aligned two-column
-Experiments and Analysis dashboard. It provides independent Low, Medium, and
-High resource and load presets; reserved Custom slots do not introduce an
-unsupported editor. Every preset shows its exact values. Pressing Start
-Experiment & Analysis is
+Experiments and Analysis dashboard. It provides independent Low, Medium, High,
+and validated Custom resource and load controls. The compact parameter panels
+show the exact selected values and preserve Custom edits while switching.
+Pressing Start Experiment & Analysis is
 the explicit operator action authorizing the selected Deployment resource
 change and one bounded disposable load Job. The workflow then verifies rollout readiness and restart stability,
 records actual load outcomes, collects the experiment interval, runs

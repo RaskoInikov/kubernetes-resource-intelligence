@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type PipelineApi } from "./api";
 import { App, EvidenceSources, LLMAnswer } from "./App";
-import type { AnalysisReport, BackendOperation, ExperimentRecord, InferenceRunArtifact, OperationalEvidencePackage, WorkloadSnapshot } from "./types";
+import type { AnalysisReport, BackendOperation, ExperimentRecord, InferenceRunArtifact, LoadConfiguration, OperationalEvidencePackage, WorkloadConfiguration, WorkloadSnapshot } from "./types";
 import retainedAnalysis from "../../results/analyses/experiment-analysis-mxg2xwqi-467e1169.json";
 import retainedEvidence from "../../results/operational-evidence/experiment-analysis-mxg2xwqi-467e1169.json";
 import retainedInference from "../../results/inference/verify-grounded-prose-20261209.json";
@@ -33,16 +33,18 @@ const operation: BackendOperation = {
 function clientFixture(options: { ready?: boolean; hits?: boolean; accepted?: boolean; restartIncrease?: boolean; missingTerminalSummary?: boolean } = {}): PipelineApi {
   const ready = options.ready ?? true; const hits = options.hits ?? true; const accepted = options.accepted ?? true;
   let packageId = ""; let runId = ""; let experimentId = ""; let observationId = ""; let analysisId = "";
+  let deployedResources: WorkloadConfiguration = resources; let submittedLoad: LoadConfiguration = load;
+  const currentWorkload = (): WorkloadSnapshot => ({ ...workload, pods: Array.from({ length: deployedResources.replicas }, (_, index) => ({ name: `pod-${index}`, uid: `pod-${index}-uid`, ready: true, restart_count: 0 })), container_resources: [{ container_name: "application", cpu_request: deployedResources.cpu_request, cpu_limit: deployedResources.cpu_limit, memory_request: deployedResources.memory_request, memory_limit: deployedResources.memory_limit }] });
   return {
     readiness: vi.fn().mockResolvedValue({ schema_version: "1.0", status: ready ? "ready" : "not_ready", checks: [{ name: "qdrant", status: ready ? "ready" : "not_ready", checked_at: "2026-12-09T10:00:00Z", message: ready ? "ready" : "offline" }] }),
-    deployWorkload: vi.fn().mockResolvedValue(undefined),
-    getWorkload: vi.fn().mockResolvedValue(workload),
-    startLoad: vi.fn().mockImplementation((_resources, _load, _approval, id) => { experimentId = id; return Promise.resolve({ ...runningExperiment, experiment_id: id }); }),
+    deployWorkload: vi.fn().mockImplementation((configuration) => { deployedResources = configuration; return Promise.resolve(); }),
+    getWorkload: vi.fn().mockImplementation(() => Promise.resolve(currentWorkload())),
+    startLoad: vi.fn().mockImplementation((requestedResources, requestedLoad, _approval, id) => { experimentId = id; deployedResources = requestedResources; submittedLoad = requestedLoad; return Promise.resolve({ ...runningExperiment, experiment_id: id, workload_configuration: requestedResources, load_configuration: requestedLoad }); }),
     getLoad: vi.fn().mockImplementation(() => options.missingTerminalSummary
       ? Promise.reject(new ApiError("Refresh load", 502, "external_dependency_error", "succeeded Job has no load execution summary"))
-      : Promise.resolve({ ...succeededExperiment, experiment_id: experimentId })),
+      : Promise.resolve({ ...succeededExperiment, experiment_id: experimentId, workload_configuration: deployedResources, load_configuration: submittedLoad })),
     stopLoad: vi.fn().mockResolvedValue({ ...succeededExperiment, lifecycle_state: "stopped" }),
-    createObservation: vi.fn().mockImplementation((_range, id) => { observationId = id; return Promise.resolve({ schema_version: "1.0", observation_id: id, created_at: "2026-12-09T10:01:02Z", workload_snapshot: options.restartIncrease ? { ...workload, pods: [{ ...workload.pods[0], restart_count: 1 }, workload.pods[1]] } : workload, raw_metrics_snapshot: { schema_version: "1.0", source: "prometheus", collected_at: "2026-12-09T10:01:02Z", interval_start: "2026-12-09T10:00:01Z", interval_end: "2026-12-09T10:01:02Z", identity: workload.identity, series: [], missing_data: [] }, quality_report: { status: "complete", issues: [] }, normalized_series: [], provenance: { source_digest_sha256: digest("c") } }); }),
+    createObservation: vi.fn().mockImplementation((_range, id) => { observationId = id; const snapshot = currentWorkload(); return Promise.resolve({ schema_version: "1.0", observation_id: id, created_at: "2026-12-09T10:01:02Z", workload_snapshot: options.restartIncrease ? { ...snapshot, pods: snapshot.pods.map((pod, index) => index === 0 ? { ...pod, restart_count: 1 } : pod) } : snapshot, raw_metrics_snapshot: { schema_version: "1.0", source: "prometheus", collected_at: "2026-12-09T10:01:02Z", interval_start: "2026-12-09T10:00:01Z", interval_end: "2026-12-09T10:01:02Z", identity: workload.identity, series: [], missing_data: [] }, quality_report: { status: "complete", issues: [] }, normalized_series: [], provenance: { source_digest_sha256: digest("c") } }); }),
     getObservationSummary: vi.fn().mockImplementation(() => Promise.resolve({ observation_id: observationId, created_at: "2026-12-09T10:01:02Z", identity: workload.identity, interval_start: "2026-12-09T10:00:01Z", interval_end: "2026-12-09T10:01:02Z", quality_status: "complete", issue_count: 0, normalized_series_count: 12, sample_count: 96 })),
     analyze: vi.fn().mockImplementation((sourceObservationId, id) => { analysisId = id; return Promise.resolve({ analysis_id: id, observation_id: sourceObservationId, created_at: "2026-12-09T10:01:03Z", sufficiency: "partial", statistics: [{ statistic_id: "cpu-ratio", name: "cpu_throttle_period_ratio", value: 0.42, unit: "ratio", aggregation_scope: "pod-a/application" }], conditions: [{ condition_id: "cpu-pressure", condition_type: "cpu_throttling", severity: "warning", message: "Measured throttling exceeded policy threshold.", observed_value: 0.42, threshold: 0.2 }], recommendations: [{ recommendation_id: "cpu-limit", resource: "cpu_limit", current_value: "100m", recommended_value: "150m", rationale: "bounded headroom", requires_approval: true }], risks_and_uncertainties: ["missing_metric_family: kri_http_requests_total: query returned no series", "missing_metric_family: kri_http_requests_total: query returned no series"] }); }),
     retrieveEvidence: vi.fn().mockImplementation(() => Promise.resolve(hits ? { ...evidence, analysis_id: analysisId, observation_id: observationId } : { ...evidence, analysis_id: analysisId, observation_id: observationId, bundles: [] })),
@@ -170,7 +172,7 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(loadHeading.compareDocumentPosition(execute) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("renders the aligned two-column dashboard structure and four-card preset rows", () => {
+  it("renders the aligned dashboard with compact independent four-option selectors", () => {
     const { container } = render(<App client={clientFixture()} pollIntervalMs={0} scrapeWaitMs={0} />);
 
     const dashboard = container.querySelector(".dashboard-grid");
@@ -185,11 +187,76 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(resourcesPanel).toHaveClass("selector-panel");
     expect(loadPanel).toHaveClass("selector-panel");
     expect(container.querySelector("details.selector-panel")).not.toBeInTheDocument();
-    expect(resourcesPanel?.querySelectorAll(".preset-card")).toHaveLength(4);
-    expect(loadPanel?.querySelectorAll(".preset-card")).toHaveLength(4);
+    expect(resourcesPanel?.querySelectorAll(".selector-option")).toHaveLength(4);
+    expect(loadPanel?.querySelectorAll(".selector-option")).toHaveLength(4);
+    expect(resourcesPanel?.querySelectorAll(".parameter-panel")).toHaveLength(1);
+    expect(loadPanel?.querySelectorAll(".parameter-panel")).toHaveLength(1);
+    expect(screen.queryByText("Traffic Mode")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Pipeline Board" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Graphs" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Evidence & Sources" })).toBeInTheDocument();
+  });
+
+  it("initializes Custom from the active preset and preserves edited values across switching", () => {
+    render(<App client={clientFixture()} pollIntervalMs={0} scrapeWaitMs={0} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "High resources" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Custom resources" }));
+    const cpuRequest = screen.getByLabelText("CPU Request");
+    expect(cpuRequest).toHaveValue(250);
+    fireEvent.change(cpuRequest, { target: { value: "275" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Low resources" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Custom resources" }));
+    expect(screen.getByLabelText("CPU Request")).toHaveValue(275);
+
+    fireEvent.click(screen.getByRole("radio", { name: "High load" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Custom load" }));
+    expect(screen.getByLabelText("Duration")).toHaveValue(60);
+    fireEvent.change(screen.getByLabelText("Duration"), { target: { value: "75" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Low load" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Custom load" }));
+    expect(screen.getByLabelText("Duration")).toHaveValue(75);
+  });
+
+  it("shows contract-bound Custom errors and prevents invalid submission", () => {
+    const client = clientFixture();
+    render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Custom resources" }));
+    fireEvent.change(screen.getByLabelText("CPU Request"), { target: { value: "200" } });
+    fireEvent.change(screen.getByLabelText("CPU Limit"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Replicas"), { target: { value: "21" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Custom load" }));
+    fireEvent.change(screen.getByLabelText("Request Rate"), { target: { value: "1001" } });
+
+    expect(screen.getByText("Request cannot exceed limit.")).toBeInTheDocument();
+    expect(screen.getByText("Enter a whole number from 1 to 20.")).toBeInTheDocument();
+    expect(screen.getByText("Enter a value above 0 and at most 1000.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start Experiment & Analysis" })).toBeDisabled();
+    expect(client.deployWorkload).not.toHaveBeenCalled();
+  });
+
+  it("passes exact valid Custom configurations through the real workflow and renders results", async () => {
+    const client = clientFixture();
+    const { container } = render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Custom resources" }));
+    fireEvent.change(screen.getByLabelText("CPU Request"), { target: { value: "75" } });
+    fireEvent.change(screen.getByLabelText("CPU Limit"), { target: { value: "150" } });
+    fireEvent.change(screen.getByLabelText("Memory Request"), { target: { value: "96" } });
+    fireEvent.change(screen.getByLabelText("Memory Limit"), { target: { value: "192" } });
+    fireEvent.change(screen.getByLabelText("Replicas"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Custom load" }));
+    fireEvent.change(screen.getByLabelText("Request Rate"), { target: { value: "7.5" } });
+    fireEvent.change(screen.getByLabelText("Concurrency"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Duration"), { target: { value: "20" } });
+
+    expect(container.querySelector(".run-summary")).toHaveTextContent("150 scheduled");
+    approveAndRun();
+    expect(await screen.findByText("CFS quota enforcement is a possible explanation for the measured throttling.")).toBeInTheDocument();
+    const customResources = { schema_version: "1.0", cpu_request: "75m", cpu_limit: "150m", memory_request: "96Mi", memory_limit: "192Mi", replicas: 3 };
+    const customLoad = { schema_version: "1.0", workload_mode: "cpu", request_rate: 7.5, concurrency: 3, duration_seconds: 20 };
+    expect(client.deployWorkload).toHaveBeenCalledWith(customResources, "approved");
+    expect(client.startLoad).toHaveBeenCalledWith(customResources, customLoad, "approved", expect.stringMatching(/^ui-exp-/));
+    expect(container.querySelector(".run-summary")).toHaveTextContent("450 completed");
   });
 
   it("runs the approved experiment and renders actual metrics, validated prose, and complete RAG identity", async () => {
@@ -204,7 +271,7 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(screen.getByText("score 0.6180432516666666")).toBeInTheDocument();
     expect(screen.getByText("cpu-chunk-1")).toBeInTheDocument();
     expect(screen.getByText(/Query: How to interpret measured CPU throttling/)).toBeInTheDocument();
-    expect(screen.getByText("450 completed")).toBeInTheDocument();
+    expect(document.querySelector(".run-summary")).toHaveTextContent("450 completed");
     expect(client.deployWorkload).toHaveBeenCalledWith(resources, "approved");
     expect(client.startLoad).toHaveBeenCalledWith(resources, load, "approved", expect.stringMatching(/^ui-exp-/));
     expect(client.createObservation).toHaveBeenCalledWith(expect.objectContaining({ interval_start: "2026-12-09T10:00:01Z", step_seconds: 15 }), expect.stringMatching(/^experiment-observation-/));

@@ -4,6 +4,11 @@
 M18 — Final production-oriented React UI (complete and accepted)
 
 ## Completed
+- Application Resources and Load Experiment now use compact, keyboard-accessible
+  four-option selectors and one parameter panel each. Custom values are retained,
+  validated against the workload/load contracts, and passed unchanged through
+  the existing approved experiment workflow; estimated and measured request
+  counts remain explicitly distinguished.
 - The M18 playground now uses a responsive 50/50 Experiments and Analysis CSS
   grid. Shared subgrid rows align Application Resources with Pipeline Board,
   Load Experiment with LLM Answer, and the reserved Graphs area with Evidence &
@@ -46,11 +51,12 @@ M18 — Final production-oriented React UI (complete and accepted)
   rejected run's exact package passed with no validation issues as
   `verify-grounded-prose-20261209` (artifact SHA-256 `e6f40669...`).
 - The React client is now a single-page Kubernetes LLM Experiment Playground.
-  Low, Medium, and High resource presets are independent of Light, Moderate,
-  and Heavy load presets; every request, limit, mode, rate, concurrency,
-  duration, and request estimate is visible before execution. The mutation
-  header is available only after separate resource and load confirmations. The
-  workflow reuses the existing Deployment/Job controllers, verifies the exact
+  Low, Medium, High, and Custom resource controls are independent of the
+  corresponding load controls; exact resource quantities, load rate,
+  concurrency, duration, and request estimate are visible before execution.
+  Traffic mode remains bound to the selected load configuration without being
+  presented as an editable numeric parameter. The workflow reuses the existing
+  Deployment/Job controllers, verifies the exact
   ready rollout, snapshots Pod restarts, rejects identity or restart increases,
   records schema-1.2 load outcomes, and then executes the accepted fresh
   observation→analysis→RAG→input→durable-Qwen3→validation chain. The result

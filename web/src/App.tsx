@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ApiError, api, type PipelineApi } from "./api";
 import type {
   AnalysisReport,
@@ -19,6 +19,10 @@ type StageState = "waiting" | "running" | "complete" | "failed";
 type Stage = { label: string; state: StageState };
 type ResourcePresetId = "low" | "medium" | "high";
 type LoadPresetId = "light" | "moderate" | "heavy";
+type ResourceSelection = ResourcePresetId | "custom";
+type LoadSelection = LoadPresetId | "custom";
+type CustomResources = { cpuRequest: string; cpuLimit: string; memoryRequest: string; memoryLimit: string; replicas: string };
+type CustomLoad = { requestRate: string; concurrency: string; durationSeconds: string; workloadMode: LoadConfiguration["workload_mode"] };
 
 const STAGE_LABELS = ["Check dependencies", "Apply approved resources", "Verify rollout", "Run bounded load", "Collect fresh observation", "Analyze metrics", "Retrieve Qdrant evidence", "Build validated LLM input", "Generate with Qwen3", "Validate fresh output"];
 const initialStages = (): Stage[] => STAGE_LABELS.map((label) => ({ label, state: "waiting" }));
@@ -34,6 +38,9 @@ export const LOAD_PRESETS: Record<LoadPresetId, { label: string; purpose: string
   moderate: { label: "Medium", purpose: "CPU-focused traffic can reveal CFS throttling when paired with tight CPU limits.", configuration: { schema_version: "1.0", workload_mode: "cpu", request_rate: 10, concurrency: 4, duration_seconds: 45 } },
   heavy: { label: "High", purpose: "Bounded memory traffic can expose working-set pressure without exceeding the accepted browser-test envelope.", configuration: { schema_version: "1.0", workload_mode: "memory", request_rate: 10, concurrency: 4, duration_seconds: 60 } },
 };
+
+const RESOURCE_OPTIONS: ReadonlyArray<{ id: ResourceSelection; label: string }> = [{ id: "low", label: "Low" }, { id: "medium", label: "Medium" }, { id: "high", label: "High" }, { id: "custom", label: "Custom" }];
+const LOAD_OPTIONS: ReadonlyArray<{ id: LoadSelection; label: string }> = [{ id: "light", label: "Low" }, { id: "moderate", label: "Medium" }, { id: "heavy", label: "High" }, { id: "custom", label: "Custom" }];
 
 function freshId(prefix: string): string {
   const entropy = globalThis.crypto?.randomUUID?.().replaceAll("-", "").slice(0, 8) ?? Math.random().toString(36).slice(2, 10);
@@ -94,12 +101,8 @@ async function awaitOperation(client: PipelineApi, initial: BackendOperation, po
   onProgress(operation); return operation;
 }
 
-function PresetCard({ name, label, purpose, selected, children, onSelect }: { name: string; label: string; purpose: string; selected: boolean; children: ReactNode; onSelect: () => void }) {
-  return <label className={`preset-card ${selected ? "selected" : ""}`}><span className="preset-title"><input aria-label={`${label} ${name}`} type="radio" name={name} checked={selected} onChange={onSelect} /><strong>{label}</strong></span><span className="preset-purpose">{purpose}</span>{children}</label>;
-}
-
-function CustomPresetSlot({ kind }: { kind: "resources" | "load" }) {
-  return <div className="preset-card custom-slot" aria-disabled="true"><span className="preset-title"><strong>Custom</strong></span><span className="preset-purpose">Custom {kind} editing is not configured in the current workflow.</span><span className="muted">Unavailable</span></div>;
+function PresetSelector<T extends string>({ name, value, options, onChange }: { name: string; value: T; options: ReadonlyArray<{ id: T; label: string }>; onChange: (value: T) => void }) {
+  return <div className="preset-selector" role="radiogroup" aria-label={`${name} presets`}><div className="selector-line" aria-hidden="true" />{options.map((option) => <label className={`selector-option ${value === option.id ? "selected" : ""}`} key={option.id}><input aria-label={`${option.label} ${name}`} type="radio" name={name} value={option.id} checked={value === option.id} onChange={() => onChange(option.id)} /><span className="selector-marker" aria-hidden="true" /><span className="selector-label">{option.label}</span></label>)}</div>;
 }
 
 type TitleIconName = "app" | "experiments" | "analysis" | "resources" | "load" | "pipeline" | "answer" | "graphs" | "evidence";
@@ -124,12 +127,51 @@ function PanelTitle({ icon, id, children }: { icon: TitleIconName; id?: string; 
 }
 
 function ResourceValues({ configuration }: { configuration: WorkloadConfiguration }) {
-  return <dl className="config-grid"><div><dt>CPU request</dt><dd>{configuration.cpu_request}</dd></div><div><dt>CPU limit</dt><dd>{configuration.cpu_limit}</dd></div><div><dt>Memory request</dt><dd>{configuration.memory_request}</dd></div><div><dt>Memory limit</dt><dd>{configuration.memory_limit}</dd></div><div><dt>Replicas</dt><dd>{configuration.replicas}</dd></div></dl>;
+  return <dl className="parameter-grid"><div><dt>CPU Request</dt><dd>{configuration.cpu_request}</dd></div><div><dt>CPU Limit</dt><dd>{configuration.cpu_limit}</dd></div><div><dt>Memory Request</dt><dd>{configuration.memory_request}</dd></div><div><dt>Memory Limit</dt><dd>{configuration.memory_limit}</dd></div><div><dt>Replicas</dt><dd>{configuration.replicas}</dd></div></dl>;
 }
 
 function LoadValues({ configuration }: { configuration: LoadConfiguration }) {
-  return <dl className="config-grid"><div><dt>Traffic mode</dt><dd>{configuration.workload_mode}</dd></div><div><dt>Request rate</dt><dd>{configuration.request_rate} req/s</dd></div><div><dt>Concurrency</dt><dd>{configuration.concurrency}</dd></div><div><dt>Duration</dt><dd>{configuration.duration_seconds}s</dd></div><div><dt>Estimated scheduled requests</dt><dd>{configuration.request_rate * configuration.duration_seconds}</dd></div></dl>;
+  return <dl className="parameter-grid load-parameters"><div><dt>Request Rate</dt><dd>{configuration.request_rate} req/s</dd></div><div><dt>Concurrency</dt><dd>{configuration.concurrency}</dd></div><div><dt>Duration</dt><dd>{configuration.duration_seconds}s</dd></div></dl>;
 }
+
+function NumericField({ label, value, unit, error, onChange, integer = true }: { label: string; value: string; unit: string; error?: string; onChange: (value: string) => void; integer?: boolean }) {
+  const id = `custom-${label.toLowerCase().replaceAll(" ", "-")}`;
+  return <label className={`numeric-field ${error ? "invalid" : ""}`} htmlFor={id}><span>{label}</span><span className="input-with-unit"><input id={id} aria-label={label} type="number" inputMode={integer ? "numeric" : "decimal"} step={integer ? "1" : "any"} value={value} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} /><span aria-hidden="true">{unit}</span></span>{error && <small id={`${id}-error`} className="field-error">{error}</small>}</label>;
+}
+
+function resourceDefaults(configuration: WorkloadConfiguration): CustomResources {
+  return { cpuRequest: configuration.cpu_request.replace(/m$/, ""), cpuLimit: configuration.cpu_limit.replace(/m$/, ""), memoryRequest: configuration.memory_request.replace(/Mi$/, ""), memoryLimit: configuration.memory_limit.replace(/Mi$/, ""), replicas: String(configuration.replicas) };
+}
+
+function loadDefaults(configuration: LoadConfiguration): CustomLoad {
+  return { requestRate: String(configuration.request_rate), concurrency: String(configuration.concurrency), durationSeconds: String(configuration.duration_seconds), workloadMode: configuration.workload_mode };
+}
+
+function validateCustomResources(values: CustomResources): Record<keyof CustomResources, string> {
+  const errors = { cpuRequest: "", cpuLimit: "", memoryRequest: "", memoryLimit: "", replicas: "" };
+  const positiveWhole = (value: string) => /^[0-9]+$/.test(value) && BigInt(value) > 0n;
+  const cpuRequest = positiveWhole(values.cpuRequest) ? BigInt(values.cpuRequest) : null; const cpuLimit = positiveWhole(values.cpuLimit) ? BigInt(values.cpuLimit) : null;
+  const memoryRequest = positiveWhole(values.memoryRequest) ? BigInt(values.memoryRequest) : null; const memoryLimit = positiveWhole(values.memoryLimit) ? BigInt(values.memoryLimit) : null; const replicas = Number(values.replicas);
+  if (cpuRequest === null) errors.cpuRequest = "Use a positive whole number.";
+  if (cpuLimit === null) errors.cpuLimit = "Use a positive whole number.";
+  if (cpuRequest !== null && cpuLimit !== null && cpuRequest > cpuLimit) errors.cpuRequest = "Request cannot exceed limit.";
+  if (memoryRequest === null) errors.memoryRequest = "Use a positive whole number.";
+  if (memoryLimit === null) errors.memoryLimit = "Use a positive whole number.";
+  if (memoryRequest !== null && memoryLimit !== null && memoryRequest > memoryLimit) errors.memoryRequest = "Request cannot exceed limit.";
+  if (!Number.isInteger(replicas) || replicas < 1 || replicas > 20) errors.replicas = "Enter a whole number from 1 to 20.";
+  return errors;
+}
+
+function validateCustomLoad(values: CustomLoad): Record<"requestRate" | "concurrency" | "durationSeconds", string> {
+  const errors = { requestRate: "", concurrency: "", durationSeconds: "" };
+  const requestRate = Number(values.requestRate); const concurrency = Number(values.concurrency); const duration = Number(values.durationSeconds);
+  if (!Number.isFinite(requestRate) || requestRate <= 0 || requestRate > 1000) errors.requestRate = "Enter a value above 0 and at most 1000.";
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 100) errors.concurrency = "Enter a whole number from 1 to 100.";
+  if (!Number.isInteger(duration) || duration < 1 || duration > 3600) errors.durationSeconds = "Enter a whole number from 1 to 3600.";
+  return errors;
+}
+
+const hasErrors = (errors: Record<string, string>) => Object.values(errors).some(Boolean);
 
 export function LLMAnswer({ analysis, artifact }: { analysis: AnalysisReport | null; artifact: InferenceRunArtifact | null }) {
   const scenarios = [...new Set((analysis?.conditions ?? []).map((condition) => condition.condition_type))];
@@ -167,13 +209,38 @@ export function EvidenceSources({ evidence }: { evidence: OperationalEvidencePac
 }
 
 export function App({ client = api, pollIntervalMs = 1_000, scrapeWaitMs = 16_000 }: { client?: PipelineApi; pollIntervalMs?: number; scrapeWaitMs?: number }) {
-  const [resourcePreset, setResourcePreset] = useState<ResourcePresetId>("low"); const [loadPreset, setLoadPreset] = useState<LoadPresetId>("moderate");
+  const [resourcePreset, setResourcePreset] = useState<ResourceSelection>("low"); const [loadPreset, setLoadPreset] = useState<LoadSelection>("moderate");
+  const [customResources, setCustomResources] = useState<CustomResources>(() => resourceDefaults(RESOURCE_PRESETS.low.configuration));
+  const [customLoad, setCustomLoad] = useState<CustomLoad>(() => loadDefaults(LOAD_PRESETS.moderate.configuration));
+  const customResourcesInitialized = useRef(false); const customLoadInitialized = useRef(false);
   const [stages, setStages] = useState(initialStages); const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   const [experiment, setExperiment] = useState<ExperimentRecord | null>(null); const [analysis, setAnalysis] = useState<AnalysisReport | null>(null); const [evidence, setEvidence] = useState<OperationalEvidencePackage | null>(null); const [input, setInput] = useState<LLMInputSummary | null>(null); const [operation, setOperation] = useState<BackendOperation | null>(null); const [artifact, setArtifact] = useState<InferenceRunArtifact | null>(null);
-  const selectedResources = RESOURCE_PRESETS[resourcePreset].configuration; const selectedLoad = LOAD_PRESETS[loadPreset].configuration;
+  const resourceErrors = resourcePreset === "custom" ? validateCustomResources(customResources) : validateCustomResources(resourceDefaults(RESOURCE_PRESETS.low.configuration));
+  const loadErrors = loadPreset === "custom" ? validateCustomLoad(customLoad) : validateCustomLoad(loadDefaults(LOAD_PRESETS.light.configuration));
+  const invalidConfiguration = resourcePreset === "custom" && hasErrors(resourceErrors) || loadPreset === "custom" && hasErrors(loadErrors);
+  const selectedResources: WorkloadConfiguration = resourcePreset === "custom" ? { schema_version: "1.0", cpu_request: `${customResources.cpuRequest}m`, cpu_limit: `${customResources.cpuLimit}m`, memory_request: `${customResources.memoryRequest}Mi`, memory_limit: `${customResources.memoryLimit}Mi`, replicas: Number(customResources.replicas) } : RESOURCE_PRESETS[resourcePreset].configuration;
+  const selectedLoad: LoadConfiguration = loadPreset === "custom" ? { schema_version: "1.0", workload_mode: customLoad.workloadMode, request_rate: Number(customLoad.requestRate), concurrency: Number(customLoad.concurrency), duration_seconds: Number(customLoad.durationSeconds) } : LOAD_PRESETS[loadPreset].configuration;
+  const estimatedRequests = Number.isFinite(selectedLoad.request_rate * selectedLoad.duration_seconds) ? selectedLoad.request_rate * selectedLoad.duration_seconds : 0;
   const markStage = (index: number, state: StageState) => setStages((current) => current.map((stage, position) => position === index ? { ...stage, state } : stage));
 
+  function selectResources(selection: ResourceSelection) {
+    if (selection === "custom" && !customResourcesInitialized.current) {
+      const source = resourcePreset === "custom" ? selectedResources : RESOURCE_PRESETS[resourcePreset].configuration;
+      setCustomResources(resourceDefaults(source)); customResourcesInitialized.current = true;
+    }
+    setResourcePreset(selection);
+  }
+
+  function selectLoad(selection: LoadSelection) {
+    if (selection === "custom" && !customLoadInitialized.current) {
+      const source = loadPreset === "custom" ? selectedLoad : LOAD_PRESETS[loadPreset].configuration;
+      setCustomLoad(loadDefaults(source)); customLoadInitialized.current = true;
+    }
+    setLoadPreset(selection);
+  }
+
   async function executeExperiment() {
+    if (invalidConfiguration) return;
     setBusy(true); setError(null); setExperiment(null); setAnalysis(null); setEvidence(null); setInput(null); setOperation(null); setArtifact(null); setStages(initialStages());
     let activeStage = 0; let ownedExperiment: ExperimentRecord | null = null;
     try {
@@ -206,9 +273,9 @@ export function App({ client = api, pollIntervalMs = 1_000, scrapeWaitMs = 16_00
   return <main><header className="hero"><div><h1 className="title-with-icon"><TitleIcon name="app" />Kubernetes LLM Experiment Playground</h1><p className="lede">Run one explicitly approved, bounded workload experiment and turn fresh measurements into a deterministic, Qdrant-grounded, independently validated Qwen3 explanation.</p></div></header>
     <div className="dashboard-grid">
       <div className="dashboard-column experiments-column">
-        <header className="column-heading"><PanelTitle icon="experiments">Experiments</PanelTitle></header>
-        <section className="panel dashboard-panel selector-panel" aria-labelledby="resources-heading"><div className="panel-heading"><PanelTitle icon="resources" id="resources-heading">Application Resources</PanelTitle></div><div className="preset-grid">{(Object.keys(RESOURCE_PRESETS) as ResourcePresetId[]).map((id) => { const preset = RESOURCE_PRESETS[id]; return <PresetCard name="resources" key={id} label={preset.label} purpose={preset.purpose} selected={resourcePreset === id} onSelect={() => setResourcePreset(id)}><ResourceValues configuration={preset.configuration} /></PresetCard>; })}<CustomPresetSlot kind="resources" /></div></section>
-        <section className="panel dashboard-panel selector-panel" aria-labelledby="load-heading"><div className="panel-heading"><PanelTitle icon="load" id="load-heading">Load Experiment</PanelTitle><span className={`status-pill ${experiment?.lifecycle_state ?? "idle"}`}>{experiment?.lifecycle_state ?? "not started"}</span></div><div className="preset-grid">{(Object.keys(LOAD_PRESETS) as LoadPresetId[]).map((id) => { const preset = LOAD_PRESETS[id]; return <PresetCard name="load" key={id} label={preset.label} purpose={preset.purpose} selected={loadPreset === id} onSelect={() => setLoadPreset(id)}><LoadValues configuration={preset.configuration} /></PresetCard>; })}<CustomPresetSlot kind="load" /></div>{experiment?.load_summary && <div className="execution-summary"><strong>Actual load result</strong><span>{experiment.load_summary.requests_completed} completed</span><span>{experiment.load_summary.requests_succeeded} succeeded</span><span>{experiment.load_summary.request_failures} failed</span><span>{experiment.load_summary.request_timeouts} timed out</span></div>}<div className="experiment-action"><button className="run-button" onClick={executeExperiment} disabled={busy}>{busy ? "Experiment pipeline running…" : "Start Experiment & Analysis"}</button></div></section>
+        <header className="column-heading"><PanelTitle icon="experiments">Experiments</PanelTitle><div className="run-summary" aria-label="Load run summary"><span className="summary-metric estimate"><small>Estimated</small><strong>{estimatedRequests}</strong> scheduled</span>{experiment?.load_summary && <><span className="summary-divider" aria-hidden="true" /><span className="summary-metric measured"><small>Actual</small><strong>{experiment.load_summary.requests_completed}</strong> completed</span><span className="summary-metric measured"><strong>{experiment.load_summary.requests_succeeded}</strong> succeeded</span><span className="summary-metric measured"><strong>{experiment.load_summary.request_failures}</strong> failed</span><span className="summary-metric measured"><strong>{experiment.load_summary.request_timeouts}</strong> timed out</span></>}</div></header>
+        <section className="panel dashboard-panel selector-panel" aria-labelledby="resources-heading"><div className="panel-heading"><PanelTitle icon="resources" id="resources-heading">Application Resources</PanelTitle></div><PresetSelector name="resources" value={resourcePreset} options={RESOURCE_OPTIONS} onChange={selectResources} /><div className="parameter-panel">{resourcePreset === "custom" ? <div className="parameter-grid editable"><NumericField label="CPU Request" value={customResources.cpuRequest} unit="millicores" error={resourceErrors.cpuRequest} onChange={(value) => setCustomResources((current) => ({ ...current, cpuRequest: value }))} /><NumericField label="CPU Limit" value={customResources.cpuLimit} unit="millicores" error={resourceErrors.cpuLimit} onChange={(value) => setCustomResources((current) => ({ ...current, cpuLimit: value }))} /><NumericField label="Memory Request" value={customResources.memoryRequest} unit="MiB" error={resourceErrors.memoryRequest} onChange={(value) => setCustomResources((current) => ({ ...current, memoryRequest: value }))} /><NumericField label="Memory Limit" value={customResources.memoryLimit} unit="MiB" error={resourceErrors.memoryLimit} onChange={(value) => setCustomResources((current) => ({ ...current, memoryLimit: value }))} /><NumericField label="Replicas" value={customResources.replicas} unit="pods" error={resourceErrors.replicas} onChange={(value) => setCustomResources((current) => ({ ...current, replicas: value }))} /></div> : <ResourceValues configuration={selectedResources} />}</div></section>
+        <section className="panel dashboard-panel selector-panel" aria-labelledby="load-heading"><div className="panel-heading"><PanelTitle icon="load" id="load-heading">Load Experiment</PanelTitle><span className={`status-pill ${experiment?.lifecycle_state ?? "idle"}`}>{experiment?.lifecycle_state ?? "not started"}</span></div><PresetSelector name="load" value={loadPreset} options={LOAD_OPTIONS} onChange={selectLoad} /><div className="parameter-panel">{loadPreset === "custom" ? <div className="parameter-grid editable load-parameters"><NumericField label="Request Rate" value={customLoad.requestRate} unit="requests/second" error={loadErrors.requestRate} integer={false} onChange={(value) => setCustomLoad((current) => ({ ...current, requestRate: value }))} /><NumericField label="Concurrency" value={customLoad.concurrency} unit="workers" error={loadErrors.concurrency} onChange={(value) => setCustomLoad((current) => ({ ...current, concurrency: value }))} /><NumericField label="Duration" value={customLoad.durationSeconds} unit="seconds" error={loadErrors.durationSeconds} onChange={(value) => setCustomLoad((current) => ({ ...current, durationSeconds: value }))} /></div> : <LoadValues configuration={selectedLoad} />}</div><div className="experiment-action"><button className="run-button" onClick={executeExperiment} disabled={busy || invalidConfiguration}>{busy ? "Experiment pipeline running…" : "Start Experiment & Analysis"}</button></div></section>
         <section className="panel dashboard-panel graphs-panel" aria-labelledby="graphs-heading"><div className="panel-heading"><PanelTitle icon="graphs" id="graphs-heading">Graphs</PanelTitle></div><p className="empty">Workload metrics remain available in the immutable observation and analysis artifacts.</p></section>
       </div>
       <div className="dashboard-column analysis-column">
