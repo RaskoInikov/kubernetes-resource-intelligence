@@ -180,10 +180,13 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(dashboard).toContainElement(analysis as HTMLElement);
     expect(experiments?.children).toHaveLength(4);
     expect(analysis?.children).toHaveLength(4);
-    expect(screen.getByRole("heading", { name: "Application Resources" }).closest("details")).toHaveAttribute("open");
-    expect(screen.getByRole("heading", { name: "Load Experiment" }).closest("details")).toHaveAttribute("open");
-    expect(screen.getByRole("heading", { name: "Application Resources" }).closest("details")?.querySelectorAll(".preset-card")).toHaveLength(4);
-    expect(screen.getByRole("heading", { name: "Load Experiment" }).closest("details")?.querySelectorAll(".preset-card")).toHaveLength(4);
+    const resourcesPanel = screen.getByRole("heading", { name: "Application Resources" }).closest("section");
+    const loadPanel = screen.getByRole("heading", { name: "Load Experiment" }).closest("section");
+    expect(resourcesPanel).toHaveClass("selector-panel");
+    expect(loadPanel).toHaveClass("selector-panel");
+    expect(container.querySelector("details.selector-panel")).not.toBeInTheDocument();
+    expect(resourcesPanel?.querySelectorAll(".preset-card")).toHaveLength(4);
+    expect(loadPanel?.querySelectorAll(".preset-card")).toHaveLength(4);
     expect(screen.getByRole("heading", { name: "Pipeline Board" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Graphs" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Evidence & Sources" })).toBeInTheDocument();
