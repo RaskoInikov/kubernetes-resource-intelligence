@@ -323,20 +323,26 @@ only an accepted status can carry an `AcceptedLLMOutput` digest binding.
 
 ## M13 Quality-Evaluation Contracts
 
-Prompt 1.5 raw output is a compact positional response. Exact schema array
+Prompt 1.7 raw output is a compact positional response. Exact schema array
 bounds prevent merged or omitted findings, and printable digit-free regular
-expressions bound all prose. The prompt carries the deterministic finding state
+expressions bound all prose. When the M9 package contains a missing metric
+family, the prompt requires an explicit semantic request-telemetry disclosure.
+Validator 1.0 requires both the affected request/HTTP telemetry or metric scope
+and an unavailable-coverage statement such as missing, limited, or returned no
+series; unrelated limitations do not satisfy the check. The prompt carries the deterministic finding state
 and the available CPU, throttling, memory, Kubernetes configuration, and
-monitoring coverage explicitly. Candidate schema 1.1 requires a general
+monitoring coverage explicitly while leaving numerical values in immutable M9
+data and deterministic candidate claims. Candidate schema 1.1 requires a general
 workload explanation even when problem and recommendation arrays are empty; it
 may select up to three supplied knowledge chunks while the adapter attaches the
 complete analysis-evidence closure. RAG-off permits no knowledge chunk IDs;
-RAG-on IDs are limited to chunks in the source M9 package. The adapter copies
-deterministic M9 fields into the candidate and never changes generated prose or
-chunk choices. Complete JSON returned at Ollama's token
+RAG-on IDs are limited to chunks in the source M9 package. Adapter 1.1 preserves
+the exact raw response and digest, generalizes standalone number words without
+adding quantitative claims, and copies deterministic M9 fields into the
+candidate. Complete JSON returned at Ollama's token
 boundary remains eligible for ordinary parsing and validation; truncated JSON
 still fails as `ollama_incomplete`. The exact prompt digest distinguishes this
-corrected rendering from earlier prompt 1.5 artifacts. Historical prompt
+corrected rendering from earlier prompt artifacts. Historical prompt
 versions and M13 dataset 1.0.0 replay remain parseable; the dataset is pinned
 to prompt 1.4.
 

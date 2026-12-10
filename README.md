@@ -121,16 +121,21 @@ make dev-up
 the offline FastEmbed cache, and launches the existing `make dev-api` and
 `make dev-web` commands. Logs and owned process identities live under
 `.kri-state/dev`. It never synchronizes Qdrant or changes Kubernetes resources.
-The single-page playground's **Run Fresh Analysis** action uses a new five-minute
-observation and creates unique analysis, input, operation, and inference IDs.
-Findings produce their existing condition/recommendation queries. A valid
-finding-free observation produces one bounded context query tied to selected
-real statistics and their source evidence, so Qwen3 can explain an idle or
-partial window without inventing a condition. Generation still stops when
-Qdrant returns no verified evidence; retained text and ungrounded fallbacks are
-never substituted. The validated schema 1.1 answer uses a general workload
-explanation as its main paragraph, with limitations and verified sources shown
-separately.
+The development configuration pins the accepted
+`kri-workload:m18-summary-20261130` image because older `kri-workload:local`
+caches do not provide the load execution summary required for strict Job
+reconciliation.
+The single-page Kubernetes LLM Experiment Playground provides independent Low,
+Medium, and High resource presets plus Light, Moderate, and Heavy load presets.
+Every preset shows its exact values. Pressing Execute Experiment & Analysis is
+the explicit operator action authorizing the selected Deployment resource
+change and one bounded disposable load Job. The workflow then verifies rollout readiness and restart stability,
+records actual load outcomes, collects the experiment interval, runs
+deterministic analysis and Qdrant retrieval, and creates unique input,
+operation, and inference identities. Generation stops if verified evidence is
+absent; retained text and ungrounded fallbacks are never substituted. The
+validated schema 1.1 workload explanation is the main answer, while actual
+metrics, monitoring limitations, and retrieved sources remain separate.
 
 ```bash
 make dev-down
@@ -138,10 +143,11 @@ make dev-down
 
 `make dev-down` stops only processes owned by the matching development session.
 It stops Qdrant only if that session started the container and never removes its
-volume or collection. The playground exposes no Kubernetes or experiment
-mutation controls. `make sync-knowledge`, workload deployment, and load
-generation remain separate write operations. The accepted M17/M18 records are
-evidence, not reusable bootstrap scripts.
+volume or collection. Playground mutations remain confined to the existing
+`kri-workload` Deployment and one uniquely named disposable load Job, require
+explicit review and confirmation, and never apply an LLM recommendation.
+`make sync-knowledge` remains a separate write operation. The accepted M17/M18
+records are evidence, not reusable bootstrap scripts.
 
 The M18 production build is emitted by `npm --prefix web run build` into
 `web/dist`. Serve those files behind the same-origin reverse proxy as FastAPI.
@@ -156,9 +162,10 @@ expose Kubernetes, Prometheus, Qdrant, or Ollama to the browser.
 
 M17 backend acceptance passed on 2026-11-29 with all mandatory real-service,
 durable-recovery, compatibility, and cleanup checks satisfied. M18 provides
-the accepted backend and browser baseline. The current minimal React playground
-reuses its frozen observation, analysis, retrieval, LLM-input, durable inference,
-and validation APIs and displays the immutable run identities directly.
+the accepted backend and browser baseline. The current React playground reuses
+its frozen workload, experiment, observation, analysis, retrieval, LLM-input,
+durable inference, and validation APIs and displays immutable run identities
+directly.
 Final real-browser acceptance passed on 2026-12-01 with the corrected immutable
 workload image. It verified the complete bounded load, metrics, observation,
 analysis, RAG, LLM-input, durable-operation, artifact, and lineage workflow;

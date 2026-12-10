@@ -47,14 +47,22 @@ export interface WorkloadSnapshot extends JsonObject {
   observed_at: string;
   identity: WorkloadIdentity;
   deployment_resource_version: string;
-  pods: Array<{ name: string; ready: boolean | null; restart_count: number | null }>;
-  container_resources: Array<Record<string, string | null>>;
+  pods: Array<{ name: string; uid: string; ready: boolean | null; restart_count: number | null }>;
+  container_resources: Array<{
+    container_name: string;
+    cpu_request: string | null;
+    cpu_limit: string | null;
+    memory_request: string | null;
+    memory_limit: string | null;
+  }>;
   missing_data: MissingData[];
 }
 
 export interface ExperimentRecord extends JsonObject {
   schema_version: "1.0" | "1.1" | "1.2";
   experiment_id: string;
+  workload_configuration: WorkloadConfiguration;
+  load_configuration: LoadConfiguration;
   lifecycle_state: "running" | "stopped" | "succeeded" | "failed";
   start_timestamp: string;
   job_uid: string | null;
@@ -92,6 +100,8 @@ export interface ObservationSnapshot extends JsonObject {
   created_at: string;
   quality_report: { status: string; issues: Array<Record<string, unknown>> };
   normalized_series: unknown[];
+  workload_snapshot: WorkloadSnapshot;
+  raw_metrics_snapshot: RawMetricsSnapshot;
   provenance: { source_digest_sha256: string };
 }
 
@@ -150,12 +160,13 @@ export interface RetrievalHit {
   lexical_match_ratio: number | null;
   chunk: {
     chunk_id: string;
+    point_id: string;
     document_id: string;
     document_title: string;
     section: string;
     verification_status: string;
     text: string;
-    sources: Array<{ title: string; uri: string }>;
+    sources: Array<{ source_id: string; title: string; uri: string }>;
   };
 }
 

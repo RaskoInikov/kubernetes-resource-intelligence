@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Self
 
 import pytest
@@ -62,3 +63,22 @@ def test_json_get_still_returns_object(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
     assert dev_environment._json_get("http://127.0.0.1/test") == payload
+
+
+def test_read_env_rejects_stale_workload_image(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / ".env").write_text(
+        "KRI_WORKLOAD_IMAGE=kri-workload:local\n"
+        "KRI_PROMETHEUS_URL=http://127.0.0.1:9090\n"
+        "KRI_QDRANT_URL=http://127.0.0.1:6334\n"
+        "KRI_QDRANT_COLLECTION=kubernetes_knowledge\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(dev_environment, "ROOT", tmp_path)
+
+    with pytest.raises(
+        dev_environment.DevEnvironmentError,
+        match="KRI_WORKLOAD_IMAGE must be kri-workload:m18-summary-20261130",
+    ):
+        dev_environment._read_env()

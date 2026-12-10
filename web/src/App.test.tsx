@@ -1,109 +1,223 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { PipelineApi } from "./api";
-import { App } from "./App";
-import type { BackendOperation, InferenceRunArtifact } from "./types";
+import { ApiError, type PipelineApi } from "./api";
+import { App, EvidenceSources, LLMAnswer } from "./App";
+import type { AnalysisReport, BackendOperation, ExperimentRecord, InferenceRunArtifact, OperationalEvidencePackage, WorkloadSnapshot } from "./types";
+import retainedAnalysis from "../../results/analyses/experiment-analysis-mxg2xwqi-467e1169.json";
+import retainedEvidence from "../../results/operational-evidence/experiment-analysis-mxg2xwqi-467e1169.json";
+import retainedInference from "../../results/inference/verify-grounded-prose-20261209.json";
 
 const digest = (character: string) => character.repeat(64);
-const evidence = {
-  schema_version: "1.0", analysis_id: "fresh-analysis", observation_id: "fresh-observation", created_at: "2026-12-08T10:00:00Z",
-  bundles: [{ query_id: "query-1", query_kind: "condition", query: "CPU throttling", retrieval: { hits: [{ score: .91, semantic_score: .9, lexical_match_ratio: .8, chunk: { chunk_id: "cpu-1", document_id: "cpu-guide", document_title: "CPU guide", section: "Diagnosis", verification_status: "verified", text: "Check sustained throttling.", sources: [{ title: "Kubernetes", uri: "https://kubernetes.io/docs/" }] } }] } }],
+const resources = { schema_version: "1.0" as const, cpu_request: "50m", cpu_limit: "100m", memory_request: "64Mi", memory_limit: "128Mi", replicas: 2 };
+const load = { schema_version: "1.0" as const, workload_mode: "cpu" as const, request_rate: 10, concurrency: 4, duration_seconds: 45 };
+const workload: WorkloadSnapshot = {
+  schema_version: "1.0", observed_at: "2026-12-09T10:00:00Z", identity: { cluster: "kind", namespace: "payments", deployment_name: "kri-workload", deployment_uid: "deployment-1" }, deployment_resource_version: "42",
+  pods: [{ name: "pod-a", uid: "pod-a-uid", ready: true, restart_count: 0 }, { name: "pod-b", uid: "pod-b-uid", ready: true, restart_count: 0 }],
+  container_resources: [{ container_name: "application", cpu_request: "50m", cpu_limit: "100m", memory_request: "64Mi", memory_limit: "128Mi" }], missing_data: [],
 };
-const operation = {
-  schema_version: "1.0", operation_id: "placeholder", idempotency_key: "placeholder", operation_type: "inference", status: "succeeded", created_at: "2026-12-08T10:00:00Z", started_at: "2026-12-08T10:00:00Z", ended_at: "2026-12-08T10:01:00Z", deadline_at: "2026-12-08T10:10:00Z", timeout_seconds: 600, progress: { completed: 1, total: 1, message: "complete" }, cancel_requested_at: null, request_sha256: digest("a"), recovery_count: 0, revision: 3, result: { artifact_type: "inference", artifact_id: "placeholder", artifact_sha256: digest("b") }, failure: null,
-} as BackendOperation;
+const runningExperiment: ExperimentRecord = {
+  schema_version: "1.2", experiment_id: "placeholder", workload_configuration: resources, load_configuration: load, lifecycle_state: "running", start_timestamp: "2026-12-09T10:00:00Z", job_uid: "job-1", job_start_timestamp: "2026-12-09T10:00:01Z", end_timestamp: null, termination_reason: null, termination_message: null, termination_source: null, load_summary: null,
+};
+const succeededExperiment: ExperimentRecord = {
+  ...runningExperiment, lifecycle_state: "succeeded", end_timestamp: "2026-12-09T10:00:46Z", termination_reason: "Complete", termination_source: "kubernetes",
+  load_summary: { schema_version: "1.1", execution_status: "completed", execution_failure_reason: null, exit_code: 0, requests_started: 450, requests_completed: 450, requests_succeeded: 449, request_failures: 1, request_timeouts: 0, stuck_workers: 0 },
+};
+const evidence = {
+  schema_version: "1.0", analysis_id: "analysis", observation_id: "observation", created_at: "2026-12-09T10:01:00Z",
+  bundles: [{ query_id: "query-cpu", query_kind: "condition", query: "How to interpret measured CPU throttling", retrieval: { hits: [{ score: 0.6180432516666666, semantic_score: 0.67, lexical_match_ratio: 0.27, chunk: { chunk_id: "cpu-chunk-1", point_id: "point-1", document_id: "cpu-guide", document_title: "CPU Guide", section: "Diagnosis", verification_status: "verified", text: "Compare measured throttling with the configured CPU limit.", sources: [{ source_id: "kubernetes-resources", title: "Kubernetes resources", uri: "https://kubernetes.io/docs/" }] } }] } }],
+};
+const operation: BackendOperation = {
+  schema_version: "1.0", operation_id: "placeholder", idempotency_key: "placeholder", operation_type: "inference", status: "succeeded", created_at: "2026-12-09T10:01:00Z", started_at: "2026-12-09T10:01:00Z", ended_at: "2026-12-09T10:02:00Z", deadline_at: "2026-12-09T10:11:00Z", timeout_seconds: 600, progress: { completed: 1, total: 1, message: "complete" }, cancel_requested_at: null, request_sha256: digest("a"), recovery_count: 0, revision: 3, result: { artifact_type: "inference", artifact_id: "placeholder", artifact_sha256: digest("b") }, failure: null,
+};
 
-function clientFixture(options: { ready?: boolean; accepted?: boolean; hits?: boolean } = {}): PipelineApi {
-  const ready = options.ready ?? true; const accepted = options.accepted ?? true; const hits = options.hits ?? true;
-  let runId = ""; let operationId = "";
+function clientFixture(options: { ready?: boolean; hits?: boolean; accepted?: boolean; restartIncrease?: boolean; missingTerminalSummary?: boolean } = {}): PipelineApi {
+  const ready = options.ready ?? true; const hits = options.hits ?? true; const accepted = options.accepted ?? true;
+  let packageId = ""; let runId = ""; let experimentId = ""; let observationId = ""; let analysisId = "";
   return {
-    readiness: vi.fn().mockResolvedValue({ schema_version: "1.0", status: ready ? "ready" : "not_ready", checks: [{ name: "ollama", status: ready ? "ready" : "not_ready", checked_at: "2026-12-08T10:00:00Z", message: ready ? "ready" : "offline" }] }),
-    createObservation: vi.fn().mockImplementation((_range, observationId) => Promise.resolve({ observation_id: observationId, created_at: "2026-12-08T10:00:00Z", quality_report: { status: "complete", issues: [] }, normalized_series: [], provenance: { source_digest_sha256: digest("c") } })),
-    analyze: vi.fn().mockImplementation((observationId, analysisId) => Promise.resolve({ analysis_id: analysisId, observation_id: observationId, created_at: "2026-12-08T10:00:01Z", sufficiency: "sufficient", statistics: [], conditions: [{ condition_id: "cpu-pressure", condition_type: "cpu", severity: "warning", message: "pressure", observed_value: 1, threshold: .8 }], recommendations: [], risks_and_uncertainties: ["short window"] })),
-    retrieveEvidence: vi.fn().mockResolvedValue(hits ? evidence : { ...evidence, bundles: [] }),
-    createLLMInput: vi.fn().mockImplementation((_analysis, _evidence, packageId) => Promise.resolve({ package_id: packageId, analysis_id: "fresh-analysis", observation_id: "fresh-observation", created_at: "2026-12-08T10:00:02Z", sufficiency: "sufficient", retrieval_status: "retrieved", analysis_digest_sha256: digest("d"), operational_evidence_digest_sha256: digest("e"), statistics: [], conditions: [], recommendations: [], risks_and_uncertainties: [], retrieval_queries: [], retrieval_hits: [], evidence_excerpts: [{}] })),
-    getLLMInputSummary: vi.fn().mockImplementation((packageId) => Promise.resolve({ package_id: packageId, created_at: "2026-12-08T10:00:02Z", analysis_id: "fresh-analysis", observation_id: "fresh-observation", sufficiency: "sufficient", retrieval_status: "retrieved", statistic_count: 1, condition_count: 1, recommendation_count: 0, uncertainty_count: 1, query_count: 1, hit_reference_count: 1, excerpt_count: 1, package_sha256: digest("f") })),
-    submitOperation: vi.fn().mockImplementation((_type, submittedOperationId, input) => { operationId = submittedOperationId; runId = input.run_id as string; return Promise.resolve({ ...operation, operation_id: operationId, idempotency_key: operationId, result: { ...operation.result!, artifact_id: runId } }); }),
+    readiness: vi.fn().mockResolvedValue({ schema_version: "1.0", status: ready ? "ready" : "not_ready", checks: [{ name: "qdrant", status: ready ? "ready" : "not_ready", checked_at: "2026-12-09T10:00:00Z", message: ready ? "ready" : "offline" }] }),
+    deployWorkload: vi.fn().mockResolvedValue(undefined),
+    getWorkload: vi.fn().mockResolvedValue(workload),
+    startLoad: vi.fn().mockImplementation((_resources, _load, _approval, id) => { experimentId = id; return Promise.resolve({ ...runningExperiment, experiment_id: id }); }),
+    getLoad: vi.fn().mockImplementation(() => options.missingTerminalSummary
+      ? Promise.reject(new ApiError("Refresh load", 502, "external_dependency_error", "succeeded Job has no load execution summary"))
+      : Promise.resolve({ ...succeededExperiment, experiment_id: experimentId })),
+    stopLoad: vi.fn().mockResolvedValue({ ...succeededExperiment, lifecycle_state: "stopped" }),
+    createObservation: vi.fn().mockImplementation((_range, id) => { observationId = id; return Promise.resolve({ schema_version: "1.0", observation_id: id, created_at: "2026-12-09T10:01:02Z", workload_snapshot: options.restartIncrease ? { ...workload, pods: [{ ...workload.pods[0], restart_count: 1 }, workload.pods[1]] } : workload, raw_metrics_snapshot: { schema_version: "1.0", source: "prometheus", collected_at: "2026-12-09T10:01:02Z", interval_start: "2026-12-09T10:00:01Z", interval_end: "2026-12-09T10:01:02Z", identity: workload.identity, series: [], missing_data: [] }, quality_report: { status: "complete", issues: [] }, normalized_series: [], provenance: { source_digest_sha256: digest("c") } }); }),
+    getObservationSummary: vi.fn().mockImplementation(() => Promise.resolve({ observation_id: observationId, created_at: "2026-12-09T10:01:02Z", identity: workload.identity, interval_start: "2026-12-09T10:00:01Z", interval_end: "2026-12-09T10:01:02Z", quality_status: "complete", issue_count: 0, normalized_series_count: 12, sample_count: 96 })),
+    analyze: vi.fn().mockImplementation((sourceObservationId, id) => { analysisId = id; return Promise.resolve({ analysis_id: id, observation_id: sourceObservationId, created_at: "2026-12-09T10:01:03Z", sufficiency: "partial", statistics: [{ statistic_id: "cpu-ratio", name: "cpu_throttle_period_ratio", value: 0.42, unit: "ratio", aggregation_scope: "pod-a/application" }], conditions: [{ condition_id: "cpu-pressure", condition_type: "cpu_throttling", severity: "warning", message: "Measured throttling exceeded policy threshold.", observed_value: 0.42, threshold: 0.2 }], recommendations: [{ recommendation_id: "cpu-limit", resource: "cpu_limit", current_value: "100m", recommended_value: "150m", rationale: "bounded headroom", requires_approval: true }], risks_and_uncertainties: ["missing_metric_family: kri_http_requests_total: query returned no series", "missing_metric_family: kri_http_requests_total: query returned no series"] }); }),
+    retrieveEvidence: vi.fn().mockImplementation(() => Promise.resolve(hits ? { ...evidence, analysis_id: analysisId, observation_id: observationId } : { ...evidence, analysis_id: analysisId, observation_id: observationId, bundles: [] })),
+    createLLMInput: vi.fn().mockImplementation((_analysis, _evidence, id) => { packageId = id; return Promise.resolve({ package_id: id, analysis_id: "analysis", observation_id: "observation", created_at: "2026-12-09T10:01:04Z", sufficiency: "partial", retrieval_status: "retrieved", analysis_digest_sha256: digest("d"), operational_evidence_digest_sha256: digest("e"), statistics: [], conditions: [], recommendations: [], risks_and_uncertainties: [], retrieval_queries: [], retrieval_hits: [], evidence_excerpts: [{}] }); }),
+    getLLMInputSummary: vi.fn().mockImplementation(() => Promise.resolve({ package_id: packageId, created_at: "2026-12-09T10:01:04Z", analysis_id: "analysis", observation_id: "observation", sufficiency: "partial", retrieval_status: "retrieved", statistic_count: 1, condition_count: 1, recommendation_count: 1, uncertainty_count: 1, query_count: 1, hit_reference_count: 1, excerpt_count: 1, package_sha256: digest("f") })),
+    submitOperation: vi.fn().mockImplementation((_type, operationId, input) => { runId = input.run_id as string; return Promise.resolve({ ...operation, operation_id: operationId, idempotency_key: operationId, result: { ...operation.result!, artifact_id: runId } }); }),
     getOperation: vi.fn(),
-    getInferenceRun: vi.fn().mockImplementation(() => Promise.resolve({ run_id: runId, status: accepted ? "accepted" : "rejected", requested_at: "2026-12-08T10:00:03Z", started_at: "2026-12-08T10:00:03Z", ended_at: "2026-12-08T10:01:00Z", package_id: expect.anything(), package_sha256: digest("f"), rag_mode: "on", ollama_url: "http://127.0.0.1:11434", model_name: "qwen3:4b", model_digest: digest("1"), prompt_sha256: digest("2"), raw_response_sha256: digest("3"), prompt_eval_count: 100, eval_count: 80, total_duration_ns: 1, candidate: { run_id: runId, package_id: "input", package_sha256: digest("f"), rag_mode: "on", summary: "Fresh CPU explanation.", workload_explanation: "CPU pressure was observed with partial monitoring coverage.", workload_citations: [{ source: "knowledge_chunk", source_id: "cpu-1" }], problems: [{ condition_id: "cpu-pressure", explanation: "CPU pressure was observed.", numerical_claims: [], citations: [{ source: "knowledge_chunk", source_id: "cpu-1" }] }], recommendations: [], uncertainties: [], approval_required: true }, validation: { validator_version: "1.0", run_id: runId, package_id: "input", package_sha256: digest("f"), candidate_sha256: digest("4"), validated_at: "2026-12-08T10:01:00Z", passed: accepted, issues: accepted ? [] : [{ code: "bad_citation", location: "summary", message: "Unsupported citation" }] }, accepted_output: accepted ? { candidate_sha256: digest("4"), validation_sha256: digest("5") } : null, failure: null } as unknown as InferenceRunArtifact)),
+    getInferenceRun: vi.fn().mockImplementation(() => Promise.resolve({ run_id: runId, status: accepted ? "accepted" : "rejected", requested_at: "2026-12-09T10:01:05Z", started_at: "2026-12-09T10:01:05Z", ended_at: "2026-12-09T10:02:00Z", package_id: packageId, package_sha256: digest("f"), rag_mode: "on", ollama_url: "http://127.0.0.1:11434", model_name: "qwen3:4b", model_digest: digest("1"), prompt_sha256: digest("2"), raw_response_sha256: digest("3"), prompt_eval_count: 100, eval_count: 80, total_duration_ns: 1, candidate: { run_id: runId, package_id: packageId, package_sha256: digest("f"), rag_mode: "on", summary: "Measured CPU behavior.", workload_explanation: "Measured CPU throttling exceeded the deterministic policy threshold while request telemetry remained unavailable.", workload_citations: [{ source: "knowledge_chunk", source_id: "cpu-chunk-1" }], problems: [{ condition_id: "cpu-pressure", explanation: "CFS quota enforcement is a possible explanation for the measured throttling.", numerical_claims: [], citations: [] }], recommendations: [{ recommendation_id: "cpu-limit", explanation: "Bounded CPU headroom may reduce quota enforcement.", resource: "cpu_limit", current_value: "100m", recommended_value: "150m", citations: [] }], uncertainties: [{ uncertainty_id: "uncertainty-1", source_text: "missing_metric_family: kri_http_requests_total: query returned no series", explanation: "Request telemetry is unavailable for correlation." }], approval_required: true }, validation: { validator_version: "1.0", run_id: runId, package_id: packageId, package_sha256: digest("f"), candidate_sha256: digest("4"), validated_at: "2026-12-09T10:02:00Z", passed: accepted, issues: accepted ? [] : [{ code: "bad_citation", location: "workload_explanation", message: "Unsupported citation" }] }, accepted_output: accepted ? { candidate_sha256: digest("4"), validation_sha256: digest("5") } : null, failure: null } as InferenceRunArtifact)),
   } as unknown as PipelineApi;
 }
 
-describe("LLM Generation Playground", () => {
-  it("runs the fresh pipeline and renders validated output with immutable identities", async () => {
-    const client = clientFixture();
-    // Bind the artifact to the dynamically generated package ID.
-    vi.mocked(client.getInferenceRun).mockImplementation(async (runId) => {
-      const packageId = vi.mocked(client.getLLMInputSummary).mock.calls[0][0];
-      const base = await clientFixture().getInferenceRun(runId);
-      return { ...base, run_id: runId, package_id: packageId, candidate: { ...base.candidate!, run_id: runId, package_id: packageId }, validation: { ...base.validation!, run_id: runId, package_id: packageId } };
-    });
-    render(<App client={client} pollIntervalMs={0} />);
-    fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
-    expect(await screen.findByText("CPU pressure was observed with partial monitoring coverage.")).toBeInTheDocument();
+function approveAndRun() {
+  fireEvent.click(screen.getByRole("button", { name: "Execute Experiment & Analysis" }));
+}
+
+describe("Kubernetes LLM Experiment Playground", () => {
+  it("renders scenario and root-cause text from the accepted retained inference", () => {
+    render(<><LLMAnswer analysis={retainedAnalysis as AnalysisReport} artifact={retainedInference.artifact as InferenceRunArtifact} /><EvidenceSources evidence={retainedEvidence as OperationalEvidencePackage} /></>);
+
+    expect(screen.getByText("cpu throttling high", { selector: ".scenario-tag" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Root Cause" })).toBeInTheDocument();
+    expect(screen.getByText("CPU throttling high condition indicates CFS throttling is high")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Recommendation" })).toBeInTheDocument();
+    expect(screen.getByText("Increase the CPU limit to provide bounded headroom for throttling mitigation")).toBeInTheDocument();
+    expect(screen.getByText(/100m → 130m/)).toBeInTheDocument();
+    expect(screen.getAllByText("Runbook: Diagnose CPU Throttling")).toHaveLength(4);
+    expect(screen.getByText("Runbook: Diagnose Memory Requests and Limits")).toBeInTheDocument();
+    expect(screen.getByText("score 0.5017233192105263")).toBeInTheDocument();
+    expect(screen.getByText("runbook-cpu-throttling-chunk-002")).toBeInTheDocument();
+  });
+
+  it("shows only validated model explanations matched to deterministic conditions", () => {
+    const analysis = {
+      analysis_id: "analysis-multi", observation_id: "observation", created_at: "2026-12-09T10:01:03Z", sufficiency: "partial", statistics: [],
+      conditions: [
+        { condition_id: "cpu-condition", condition_type: "cpu_throttling", severity: "critical", message: "CPU throttling crossed policy.", observed_value: 0.5, threshold: 0.2 },
+        { condition_id: "memory-condition", condition_type: "memory_pressure", severity: "warning", message: "Memory working set crossed policy.", observed_value: 0.9, threshold: 0.85 },
+      ],
+      recommendations: [{ recommendation_id: "memory-limit", resource: "memory_limit", current_value: "128Mi", recommended_value: "192Mi", rationale: "bounded memory headroom", requires_approval: true }],
+      risks_and_uncertainties: ["missing_metric_family: kri_http_requests_total: query returned no series"],
+    } as AnalysisReport;
+    const artifact = {
+      status: "accepted", validation: { passed: true },
+      candidate: {
+        problems: [
+          { condition_id: "cpu-condition", explanation: "CPU quota enforcement may explain the measured throttling." },
+          { condition_id: "memory-condition", explanation: "Working-set growth may explain the memory condition." },
+        ],
+        recommendations: [{ recommendation_id: "memory-limit", explanation: "Bounded headroom may reduce memory pressure.", resource: "memory_limit", current_value: "1Gi", recommended_value: "2Gi" }],
+        uncertainties: [{ uncertainty_id: "u1", source_text: analysis.risks_and_uncertainties[0], explanation: "Request telemetry is unavailable for correlation." }],
+      },
+    } as unknown as InferenceRunArtifact;
+    render(<LLMAnswer analysis={analysis} artifact={artifact} />);
+
+    expect(screen.getByText("cpu throttling", { selector: ".scenario-tag" })).toBeInTheDocument();
+    expect(screen.getByText("memory pressure", { selector: ".scenario-tag" })).toBeInTheDocument();
+    expect(screen.getByText("CPU quota enforcement may explain the measured throttling.")).toBeInTheDocument();
+    expect(screen.getByText("Working-set growth may explain the memory condition.")).toBeInTheDocument();
+    expect(screen.queryByText("128Mi")).not.toBeInTheDocument();
+    expect(screen.queryByText("192Mi")).not.toBeInTheDocument();
+    expect(screen.queryByText("1Gi")).not.toBeInTheDocument();
+    expect(screen.queryByText("2Gi")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Recommendation" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Possible explanation grounded/)).not.toBeInTheDocument();
+  });
+
+  it("does not fabricate a scenario or root cause for a finding-free analysis", () => {
+    const analysis = {
+      analysis_id: "analysis-empty", observation_id: "observation", created_at: "2026-12-09T10:01:03Z", sufficiency: "sufficient", statistics: [], conditions: [], recommendations: [], risks_and_uncertainties: [],
+    } as unknown as AnalysisReport;
+    const artifact = {
+      status: "accepted", validation: { passed: true }, candidate: { workload_explanation: "The recorded workload window had no deterministic threshold finding.", problems: [], recommendations: [], uncertainties: [] },
+    } as unknown as InferenceRunArtifact;
+    render(<LLMAnswer analysis={analysis} artifact={artifact} />);
+
+    expect(screen.getByText("The recorded workload window had no deterministic threshold finding.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Root Cause" })).not.toBeInTheDocument();
+    expect(document.querySelector(".scenario-tag")).toBeNull();
+  });
+
+  it("shows an unavailable state when accepted output has no condition-bound explanation", () => {
+    const analysis = {
+      analysis_id: "analysis-no-cause", observation_id: "observation", created_at: "2026-12-09T10:01:03Z", sufficiency: "partial", statistics: [],
+      conditions: [{ condition_id: "cpu-condition", condition_type: "cpu_throttling_high", severity: "warning", message: "CPU throttling is high", observed_value: 0.4, threshold: 0.2 }],
+      recommendations: [], risks_and_uncertainties: [],
+    } as AnalysisReport;
+    const artifact = { status: "accepted", validation: { passed: true }, candidate: { workload_explanation: "Measured workload explanation.", problems: [], recommendations: [], uncertainties: [] } } as unknown as InferenceRunArtifact;
+
+    render(<LLMAnswer analysis={analysis} artifact={artifact} />);
+
+    expect(screen.getByText("cpu throttling high", { selector: ".scenario-tag" })).toBeInTheDocument();
+    expect(screen.getByText("Validated model explanation unavailable.")).toBeInTheDocument();
+  });
+
+  it("keeps deterministic scenarios and recommendations visible after inference timeout", () => {
+    const analysis = {
+      analysis_id: "analysis-timeout", observation_id: "observation", created_at: "2026-12-10T07:51:00Z", sufficiency: "partial", statistics: [],
+      conditions: [{ condition_id: "cpu-limit", condition_type: "cpu_limit_saturation", severity: "critical", message: "Peak CPU usage is near the configured limit.", observed_value: 1.03, threshold: 0.9 }],
+      recommendations: [{ recommendation_id: "increase-cpu-limit", resource: "cpu_limit", current_value: "100m", recommended_value: "170m", rationale: "Increase is based on measured CPU limit saturation with bounded headroom.", requires_approval: true }],
+      risks_and_uncertainties: [],
+    } as AnalysisReport;
+    const artifact = { status: "failed", candidate: null, validation: null, failure: { code: "ollama_unavailable", message: "timed out" } } as unknown as InferenceRunArtifact;
+
+    render(<LLMAnswer analysis={analysis} artifact={artifact} />);
+
+    expect(screen.getByText("No validated answer is available.")).toBeInTheDocument();
+    expect(screen.getByText("timed out")).toBeInTheDocument();
+    expect(screen.getByText("cpu limit saturation", { selector: ".scenario-tag" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Recommendation" })).toBeInTheDocument();
+    expect(screen.getByText(/100m → 170m/)).toBeInTheDocument();
+    expect(screen.getByText("Increase is based on measured CPU limit saturation with bounded headroom.")).toBeInTheDocument();
+    expect(screen.getByText("Validated model explanation unavailable.")).toBeInTheDocument();
+  });
+
+  it("keeps resource and load presets independent with one execution action", () => {
+    render(<App client={clientFixture()} pollIntervalMs={0} scrapeWaitMs={0} />);
+    fireEvent.click(screen.getByRole("radio", { name: /High/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Light/ }));
+    expect(screen.getAllByText("500m").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2 req/s").length).toBeGreaterThan(0);
+    const execute = screen.getByRole("button", { name: "Execute Experiment & Analysis" });
+    expect(execute).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: "Review & Confirm" })).not.toBeInTheDocument();
+    const loadHeading = screen.getByRole("heading", { name: "Load Experiment" });
+    expect(loadHeading.compareDocumentPosition(execute) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("runs the approved experiment and renders actual metrics, validated prose, and complete RAG identity", async () => {
+    const client = clientFixture(); render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />); approveAndRun();
+    expect(await screen.findByText("CFS quota enforcement is a possible explanation for the measured throttling.")).toBeInTheDocument();
     expect(screen.getByText("VALIDATED", { selector: ".validation" })).toBeInTheDocument();
-    expect(screen.getByText("CPU guide")).toBeInTheDocument();
-    expect(screen.getByText("qwen3:4b")).toBeInTheDocument();
-    expect(screen.getByText(/^fresh-operation-/)).toBeInTheDocument();
-    expect(client.submitOperation).toHaveBeenCalledWith("inference", expect.stringMatching(/^fresh-operation-/), expect.objectContaining({ rag_mode: "on", run_id: expect.stringMatching(/^fresh-inference-/) }), 600);
+    expect(screen.getByText("cpu throttling", { selector: ".scenario-tag" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Recommendation" })).toBeInTheDocument();
+    expect(screen.getByText("Bounded CPU headroom may reduce quota enforcement.")).toBeInTheDocument();
+    expect(screen.getByText(/100m → 150m/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Analysis Results" })).not.toBeInTheDocument();
+    expect(screen.getByText("score 0.6180432516666666")).toBeInTheDocument();
+    expect(screen.getByText("cpu-chunk-1")).toBeInTheDocument();
+    expect(screen.getByText(/Query: How to interpret measured CPU throttling/)).toBeInTheDocument();
+    expect(screen.getByText("450 completed")).toBeInTheDocument();
+    expect(client.deployWorkload).toHaveBeenCalledWith(resources, "approved");
+    expect(client.startLoad).toHaveBeenCalledWith(resources, load, "approved", expect.stringMatching(/^ui-exp-/));
+    expect(client.createObservation).toHaveBeenCalledWith(expect.objectContaining({ interval_start: "2026-12-09T10:00:01Z", step_seconds: 15 }), expect.stringMatching(/^experiment-observation-/));
   });
 
-  it("fails closed before collection when dependencies are not ready", async () => {
-    const client = clientFixture({ ready: false }); render(<App client={client} />);
-    fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("ollama: offline");
-    expect(client.createObservation).not.toHaveBeenCalled();
+  it("fails closed before mutation when dependencies are unavailable", async () => {
+    const client = clientFixture({ ready: false }); render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />); approveAndRun();
+    expect(await screen.findByRole("alert")).toHaveTextContent("qdrant: offline");
+    expect(client.deployWorkload).not.toHaveBeenCalled();
   });
 
-  it("does not invoke Qwen3 when verified RAG evidence is absent", async () => {
-    const client = clientFixture({ hits: false }); render(<App client={client} />);
-    fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
+  it("rejects a Pod restart increase before deterministic analysis", async () => {
+    const client = clientFixture({ restartIncrease: true }); render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />); approveAndRun();
+    expect(await screen.findByRole("alert")).toHaveTextContent("restart count changed");
+    expect(client.analyze).not.toHaveBeenCalled();
+  });
+
+  it("does not stop a Job that Kubernetes already proved succeeded", async () => {
+    const client = clientFixture({ missingTerminalSummary: true }); render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />); approveAndRun();
+    expect(await screen.findByRole("alert")).toHaveTextContent("succeeded Job has no load execution summary");
+    expect(client.stopLoad).not.toHaveBeenCalled();
+  });
+
+  it("does not invoke Qwen3 without verified Qdrant evidence", async () => {
+    const client = clientFixture({ hits: false }); render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />); approveAndRun();
     expect(await screen.findByRole("alert")).toHaveTextContent("no verified Qdrant evidence");
     expect(client.submitOperation).not.toHaveBeenCalled();
   });
 
-  it("keeps rejected generation out of the answer window", async () => {
-    const client = clientFixture({ accepted: false });
-    vi.mocked(client.getInferenceRun).mockImplementation(async (runId) => {
-      const packageId = vi.mocked(client.getLLMInputSummary).mock.calls[0][0];
-      const base = await clientFixture({ accepted: false }).getInferenceRun(runId);
-      return { ...base, run_id: runId, package_id: packageId, candidate: { ...base.candidate!, run_id: runId, package_id: packageId }, validation: { ...base.validation!, run_id: runId, package_id: packageId } };
-    });
-    render(<App client={client} pollIntervalMs={0} />); fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
+  it("keeps rejected generation out of the LLM answer", async () => {
+    const client = clientFixture({ accepted: false }); render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />); approveAndRun();
     expect(await screen.findByText("No validated answer is available.")).toBeInTheDocument();
     expect(screen.getByText("REJECTED", { selector: ".validation" })).toBeInTheDocument();
-    expect(screen.queryByText("Fresh CPU explanation.")).not.toBeInTheDocument();
-  });
-
-  it("shows one finding-free result and concise coverage notes", async () => {
-    const client = clientFixture();
-    vi.mocked(client.getInferenceRun).mockImplementation(async (runId) => {
-      const packageId = vi.mocked(client.getLLMInputSummary).mock.calls[0][0];
-      const base = await clientFixture().getInferenceRun(runId);
-      return {
-        ...base,
-        run_id: runId,
-        package_id: packageId,
-        candidate: {
-          ...base.candidate!, run_id: runId, package_id: packageId, problems: [], recommendations: [],
-          uncertainties: [
-            { uncertainty_id: "uncertainty-1", explanation: "The result is limited to the recorded window.", source_text: "Analysis is limited to the recorded interval start through end." },
-            { uncertainty_id: "uncertainty-2", explanation: "CPU sampling limits peak precision.", source_text: "CPU counter samples contain repeated range evaluations for pod-a/application." },
-            { uncertainty_id: "uncertainty-3", explanation: "CPU sampling limits peak precision.", source_text: "CPU counter samples contain repeated range evaluations for pod-b/application." },
-            { uncertainty_id: "uncertainty-4", explanation: "Request latency is unavailable.", source_text: "missing_metric_family: kri_http_request_duration_seconds_bucket: query returned no series" },
-            { uncertainty_id: "uncertainty-5", explanation: "Request counts are unavailable.", source_text: "missing_metric_family: kri_http_requests_total: query returned no series" },
-          ],
-        },
-        validation: { ...base.validation!, run_id: runId, package_id: packageId },
-      };
-    });
-    render(<App client={client} pollIntervalMs={0} />);
-    fireEvent.click(screen.getByRole("button", { name: "Run Fresh Analysis" }));
-    expect(await screen.findByText("CPU pressure was observed with partial monitoring coverage.")).toBeInTheDocument();
-    expect(screen.getByText("Data coverage")).toBeInTheDocument();
-    expect(screen.getByText(/Application request metrics were unavailable/)).toBeInTheDocument();
-    expect(screen.queryByText(/affected pod scopes/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/missing metric families/)).not.toBeInTheDocument();
-    expect(screen.queryAllByText("CPU sampling limits peak precision.")).toHaveLength(0);
+    expect(screen.queryByText("CFS quota enforcement is a possible explanation for the measured throttling.")).not.toBeInTheDocument();
+    expect(screen.getByText("cpu throttling", { selector: ".scenario-tag" })).toBeInTheDocument();
+    expect(screen.getByText(/100m → 150m/)).toBeInTheDocument();
   });
 });

@@ -1607,8 +1607,10 @@ class InferenceRunArtifact(ContractModel):
     """Complete immutable record of one local Qwen3 inference attempt."""
 
     schema_version: Literal["1.0"] = SCHEMA_VERSION
-    adapter_version: Literal["1.0"] = "1.0"
-    prompt_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"] = "1.5"
+    adapter_version: Literal["1.0", "1.1"] = "1.1"
+    prompt_version: Literal[
+        "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"
+    ] = "1.7"
     run_id: str
     status: InferenceStatus
     requested_at: datetime

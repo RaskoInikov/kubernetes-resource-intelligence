@@ -219,23 +219,25 @@ analysis fixed and records the exact prompt digest, model digest, and options so
 M13 can construct paired trials. Offline tests replace Ollama at the adapter
 boundary.
 
-Prompt 1.5 projects the deterministic finding state, ordered semantic
+Prompt 1.7 projects the deterministic finding state, ordered semantic
 condition, recommendation, uncertainty, workload statistics, Kubernetes
 configuration, monitoring coverage, and optional knowledge-excerpt inputs. It
 asks Ollama for compact positional prose, a general workload explanation, and
 optional knowledge-chunk IDs under a dynamically bounded JSON schema. Candidate
 schema 1.1 makes that explanation independent of problem and recommendation
 arrays, so a finding-free window can still be described. Exact array counts and
-printable, digit-free regex bounds constrain explanations during decoding. The
-adapter checks array lengths and allowed chunk IDs, then attaches only immutable
-M9 identities, numerical claims, complete analysis-evidence citations,
+printable, digit-free regex bounds constrain explanations during decoding. Raw
+statistic values remain in M9 and the deterministic candidate claims but are
+not exposed to prose generation. Adapter 1.1 generalizes standalone number
+words into non-quantitative terms before validation while retaining the exact
+raw response and digest. It then attaches only immutable M9 identities,
+numerical claims, complete analysis-evidence citations,
 permitted knowledge citations, recommendation values, and uncertainty source
 text. A length-ended Ollama
 response proceeds only when it is already complete JSON. The unmodified compact
-response remains the raw response; this deterministic assembly is not prose
-repair. The independent validator still decides whether the expanded candidate
-is accepted. Prompt 1.4 remains supported for replay of the M13 dataset 1.0.0
-report.
+response remains the raw response, and the independent validator still rejects
+digits, unsupported quantities, citations, incidents, and recommendations.
+Prompt 1.4 remains supported for replay of the M13 dataset 1.0.0 report.
 
 ### LLM Quality Evaluator
 
@@ -602,13 +604,18 @@ mutation. The React header independently checks FastAPI liveness so a missing
 API is visible before the first workflow action.
 
 M18 replaced this disposable console with the final production-oriented client
-after M17 accepted and froze the backend. It keeps the two-column mental
-model while adding durable operation recovery, inference and validation,
-paired-quality evaluation, recommendation-effectiveness workflows, artifact
-history, and lineage navigation. The browser uses backend operation IDs across
-refreshes, clearly separates measured, deterministic, retrieved, generated,
-and validated data, and performs no domain calculation or direct service
-access.
+after M17 accepted and froze the backend. The current single-page experiment
+playground composes the existing workload, experiment, observation, analysis,
+retrieval, LLM-input, durable-inference, and validation APIs. Resource and load
+presets remain independently selectable. The browser cannot submit either
+mutation until the operator reviews the exact values and confirms the
+Deployment change and load Job separately; only then does the client attach the
+backend's required mutation-approval header. It polls the backend-owned rollout
+and experiment records, rejects Pod identity or restart-count instability, and
+uses the recorded Job interval for fresh collection. It clearly separates
+measured, deterministic, retrieved, generated, and validated data and performs
+no metric calculation, diagnosis, direct dependency access, or recommendation
+application.
 
 The optimized client is deployable as static assets behind a same-origin
 reverse proxy, with runtime API configuration, accessibility, security headers,

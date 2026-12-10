@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     ollama_url: AnyHttpUrl
     ollama_model: NonEmptyString
     ollama_model_digest: Sha256Digest | None = None
-    ollama_timeout_seconds: float = Field(default=300, gt=0, le=1800)
+    ollama_timeout_seconds: float = Field(default=540, gt=0, le=1800)
     llm_temperature: float = Field(default=0.0, ge=0, le=2)
     llm_seed: int = Field(default=42, ge=0, le=2_147_483_647)
     llm_context_tokens: int = Field(default=8192, ge=1024, le=131_072)

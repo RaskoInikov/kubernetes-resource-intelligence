@@ -4,6 +4,60 @@
 M18 — Final production-oriented React UI (complete and accepted)
 
 ## Completed
+- The experiment playground now keeps deterministic scenario tags and
+  workload-adaptive resource recommendations visible when Qwen generation fails
+  or times out; it never substitutes deterministic text for an unavailable LLM
+  Root Cause. Recommendation quantities and rationale remain sourced from the
+  fresh analysis, and mismatched generated quantities remain hidden. The local
+  Ollama transport timeout is now 540 seconds within the existing 600-second
+  durable-operation deadline, preventing complex multi-finding explanations from
+  being cut off at the former 300-second boundary.
+- The standalone Recorded workload window / Analysis Results panel was removed;
+  the clean LLM Answer and Evidence & Sources views remain. The latest rejected
+  run `experiment-inference-mxh6fpzr-27cfe232` was traced to the sole validator
+  issue `missing_coverage_disclosure`: Qwen omitted missing request telemetry
+  from the general explanation despite preserving every uncertainty. Prompt 1.7
+  now explicitly requests a semantic request-telemetry disclosure. Validator 1.0
+  accepts only explanations that name request/HTTP telemetry or metrics and also
+  state that the coverage is missing, unavailable, limited, or returned no
+  series; unrelated statements about a limited time window still fail closed.
+  All historical artifacts remain unchanged.
+  One inference replay over the rejected run's retained input package produced
+  accepted run `verify-missing-coverage-20261210` with zero validation issues
+  and artifact SHA-256 `f0827748b8a75d840b0963de6d8fb2912de683f1e7216210ca3bca6f28040656`;
+  it did not collect metrics, access Kubernetes, or run a load experiment.
+- The Fresh, validated generation panel now includes matched recommendations.
+  It renders validated Qwen3 explanation text only when recommendation identity,
+  resource, current value, and recommended value exactly match the deterministic
+  analysis; displayed quantities are read from that analysis, and mismatches are
+  omitted rather than repaired or synthesized.
+- Prompt 1.7 and compact adapter 1.1 resolve the live undeclared-number failure
+  without weakening validator 1.0. The exact Qwen response remains immutable;
+  standalone number words are generalized before candidate validation, while
+  digits and unsupported numerical claims still fail closed. Numerical source
+  values remain in M9 and deterministic claims but are excluded from the prose
+  prompt to prevent constrained-decoding fragments. A fresh inference over the
+  rejected run's exact package passed with no validation issues as
+  `verify-grounded-prose-20261209` (artifact SHA-256 `e6f40669...`).
+- The React client is now a single-page Kubernetes LLM Experiment Playground.
+  Low, Medium, and High resource presets are independent of Light, Moderate,
+  and Heavy load presets; every request, limit, mode, rate, concurrency,
+  duration, and request estimate is visible before execution. The mutation
+  header is available only after separate resource and load confirmations. The
+  workflow reuses the existing Deployment/Job controllers, verifies the exact
+  ready rollout, snapshots Pod restarts, rejects identity or restart increases,
+  records schema-1.2 load outcomes, and then executes the accepted fresh
+  observation→analysis→RAG→input→durable-Qwen3→validation chain. The result
+  view separates actual metrics and deterministic findings from monitoring
+  limitations and every retrieved chunk; exact scores are labeled as ranking
+  signals rather than confidence. Focused frontend/API tests and the production
+  build pass without Kubernetes access.
+- The clean Analysis Results, LLM Answer, and Evidence & Sources layout is
+  retained. The answer adds only deterministic condition-code badges and real
+  validated Qwen3 problem text matched by condition identity; it does not
+  synthesize causal prose or numerical adjustments. Rendering is regression-
+  tested against the accepted `verify-grounded-prose-20261209` inference and
+  its retained analysis and retrieval artifacts.
 - Prompt 1.5 now emits candidate schema 1.1 with a validated general workload
   explanation independent of finding and recommendation arrays. The prompt
   receives exact CPU, throttling, memory, workload-configuration, monitoring-

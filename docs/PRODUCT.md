@@ -87,14 +87,24 @@ is recorded in `docs/PROGRESS.md`.
 
 M18 replaced the disposable testing interface with a production-oriented React
 experience over the accepted backend contracts and passed real-browser
-acceptance. The current client is intentionally narrower: one LLM Generation
-Playground runs a new observation, deterministic analysis, RAG retrieval,
-validated input construction, durable local Qwen3 inference, and independent
-output validation. Its main answer explains the observed CPU, memory,
-configuration, and monitoring coverage even when no deterministic threshold
-finding exists; limitations and verified sources remain separate. It exposes
-the resulting identities and evidence without offering Kubernetes or experiment
-mutations.
+acceptance. The current single-page Kubernetes LLM Experiment Playground offers
+independent, bounded resource and load presets that display every exact value.
+Pressing the single Execute Experiment & Analysis button explicitly authorizes
+the selected Deployment change and one bounded disposable load Job before the
+UI sends the existing mutation-approval header. An authorized run verifies
+rollout and restart stability, records the load result, collects a fresh
+observation, runs deterministic analysis and Qdrant retrieval, builds the
+validated input, invokes durable local Qwen3 inference, and independently
+validates the output. Generated prose, retrieved guidance, and immutable
+identities are shown as distinct data, while complete measurements and
+deterministic analysis remain in the inspectable artifacts. The LLM Answer adds compact scenario badges sourced
+only from deterministic condition codes and shows root-cause text only when an
+accepted Qwen3 artifact contains an explanation bound to a detected condition.
+It shows a recommendation only when the accepted artifact exactly matches a
+deterministic recommendation identity, resource, and current/recommended values;
+the displayed quantities always come from the Python analysis.
+Retrieved Qdrant guidance remains in the separate Evidence & Sources view;
+relevance scores are ranking signals rather than confidence or proof.
 
 ## Final Scope Boundary
 

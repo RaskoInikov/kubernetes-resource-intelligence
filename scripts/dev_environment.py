@@ -23,6 +23,7 @@ API_URL = "http://127.0.0.1:8000"
 WEB_URL = "http://127.0.0.1:5173"
 QDRANT_CONTAINER = "kic-m6-qdrant"
 QDRANT_COLLECTION = "kubernetes_knowledge"
+WORKLOAD_IMAGE = "kri-workload:m18-summary-20261130"
 MODEL_CACHE = ROOT / ".kri-state" / "model-cache" / "fastembed-0.9.1"
 MODEL_COMMIT = "d13954661f83248295ba75c1ed411eef3b7b936e"
 MODEL_FILES = (
@@ -100,6 +101,7 @@ def _read_env() -> dict[str, str]:
         key, value = line.split("=", 1)
         values[key.strip()] = value.strip()
     expected = {
+        "KRI_WORKLOAD_IMAGE": WORKLOAD_IMAGE,
         "KRI_PROMETHEUS_URL": PROMETHEUS_URL,
         "KRI_QDRANT_URL": QDRANT_URL,
         "KRI_QDRANT_COLLECTION": QDRANT_COLLECTION,

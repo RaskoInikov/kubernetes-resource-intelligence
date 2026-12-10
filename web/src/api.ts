@@ -43,16 +43,17 @@ export interface MetricsRange {
 export interface PipelineApi {
   health(): Promise<{ status: "ok"; api_version: "v1" }>;
   readiness(): Promise<ApiReadinessResponse>;
-  deployWorkload(configuration: WorkloadConfiguration): Promise<void>;
-  deleteWorkload(): Promise<void>;
+  deployWorkload(configuration: WorkloadConfiguration, approval: "approved"): Promise<void>;
+  deleteWorkload(approval: "approved"): Promise<void>;
   getWorkload(): Promise<WorkloadSnapshot>;
   startLoad(
     workload: WorkloadConfiguration,
     load: LoadConfiguration,
+    approval: "approved",
     experimentId?: string,
   ): Promise<ExperimentRecord>;
   getLoad(experimentId: string): Promise<ExperimentRecord>;
-  stopLoad(experimentId: string): Promise<ExperimentRecord>;
+  stopLoad(experimentId: string, approval: "approved"): Promise<ExperimentRecord>;
   queryMetrics(range: MetricsRange): Promise<RawMetricsSnapshot>;
   createObservation(
     range: MetricsRange,
@@ -88,6 +89,18 @@ declare global {
 
 const defaultBaseUrl = window.__KRI_CONFIG__?.apiBaseUrl ?? (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const mutationApproval = { "X-KRI-Mutation-Approval": "approved" };
+
+function mutationHeaders(approval: "approved"): Record<string, string> {
+  if (approval !== "approved") {
+    throw new ApiError(
+      "Authorize Kubernetes mutation",
+      null,
+      "mutation_approval_required",
+      "The exact resource and load configuration must be explicitly confirmed.",
+    );
+  }
+  return mutationApproval;
+}
 
 async function request<T>(
   operation: string,
@@ -136,21 +149,21 @@ const json = (value: unknown): string => JSON.stringify(value);
 export const api: PipelineApi = {
   health: () => request("Connect to FastAPI", "/healthz"),
   readiness: () => request("Check dependencies", "/readyz"),
-  async deployWorkload(configuration) {
+  async deployWorkload(configuration, approval) {
     await request("Deploy workload", "/api/v1/workload", {
       method: "PUT",
       body: json(configuration),
-      headers: mutationApproval,
+      headers: mutationHeaders(approval),
     });
   },
-  async deleteWorkload() {
-    await request("Delete workload", "/api/v1/workload", { method: "DELETE", headers: mutationApproval });
+  async deleteWorkload(approval) {
+    await request("Delete workload", "/api/v1/workload", { method: "DELETE", headers: mutationHeaders(approval) });
   },
   getWorkload: () => request("Refresh workload", "/api/v1/workload"),
-  startLoad: (workload, load, experimentId) =>
+  startLoad: (workload, load, approval, experimentId) =>
     request("Start load", "/api/v1/load-experiments", {
       method: "POST",
-      headers: mutationApproval,
+      headers: mutationHeaders(approval),
       body: json({
         workload,
         load,
@@ -159,10 +172,10 @@ export const api: PipelineApi = {
     }),
   getLoad: (experimentId) =>
     request("Refresh load", `/api/v1/load-experiments/${experimentId}`),
-  stopLoad: (experimentId) =>
+  stopLoad: (experimentId, approval) =>
     request("Stop load", `/api/v1/load-experiments/${experimentId}/stop`, {
       method: "POST",
-      headers: mutationApproval,
+      headers: mutationHeaders(approval),
     }),
   queryMetrics: (range) =>
     request("Query metrics", "/api/v1/metrics/query", {

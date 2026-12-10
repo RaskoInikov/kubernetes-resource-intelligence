@@ -1,6 +1,7 @@
 """Offline M12 local inference, validation, transport, and persistence tests."""
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from email.message import Message
@@ -406,6 +407,31 @@ def test_compact_response_is_deterministically_expanded_and_rejected_safely() ->
     assert result.candidate.problems[0].numerical_claims[0].statistic_id == "s-throttle"
     assert result.candidate.recommendations[0].recommended_value == "140m"
 
+    counted = {
+        **compact,
+        "summary": "Two CPU throttling conditions were detected.",
+        "workload_explanation": "CPU throttling affects two pod containers.",
+        "problem_explanations": ["Two pod containers show CPU throttling."],
+    }
+    counted_raw = json.dumps(counted)
+    normalized = runner(FakeClient(counted_raw)).run(
+        artifact, "run-m12", RAGMode.ON
+    )
+    assert normalized.status is InferenceStatus.ACCEPTED
+    assert normalized.raw_response == counted_raw
+    assert normalized.adapter_version == "1.1"
+    assert normalized.prompt_version == "1.7"
+    assert normalized.candidate is not None
+    assert normalized.candidate.summary == (
+        "Multiple CPU throttling conditions were detected."
+    )
+    assert normalized.candidate.workload_explanation == (
+        "CPU throttling affects multiple pod containers."
+    )
+    assert normalized.candidate.problems[0].explanation == (
+        "Multiple pod containers show CPU throttling."
+    )
+
     identity_changes: tuple[tuple[str, Any], ...] = (
         ("run_id", "other-run"),
         ("package_id", "other-package"),
@@ -462,6 +488,29 @@ def test_compact_response_is_deterministically_expanded_and_rejected_safely() ->
     assert off_failed.failure.code == "malformed_output"
 
 
+def test_compact_schema_prompts_for_missing_request_telemetry_disclosure() -> None:
+    missing = contextual_artifact(missing_metrics=True)
+    schema = compact_response_schema(missing, RAGMode.ON)
+    workload = schema["properties"]["workload_explanation"]
+    pattern = workload["pattern"]
+
+    assert re.fullmatch(
+        pattern,
+        "Observed CPU behavior is qualified by missing request telemetry.",
+    )
+    assert re.fullmatch(
+        pattern,
+        "Observed CPU behavior is qualified by the recorded workload window.",
+    )
+    rendered_prompt = render_messages(missing, "run-context", RAGMode.ON)[0][
+        "content"
+    ]
+    assert (
+        "request telemetry is missing, unavailable, limited, or returned no series"
+        in rendered_prompt
+    )
+
+
 def test_workload_explanation_validates_healthy_incident_and_missing_metrics() -> None:
     incident = source_artifact()
     incident_report = LLMOutputValidator(clock=lambda: NOW).validate(
@@ -500,6 +549,37 @@ def test_workload_explanation_validates_healthy_incident_and_missing_metrics() -
         no_telemetry_candidate, missing, "run-context", RAGMode.ON
     )
     assert no_telemetry_report.passed
+
+    additional_metrics_candidate = finding_free_candidate(
+        missing,
+        "Measured CPU behavior had no threshold finding and requires additional "
+        "HTTP request metrics for correlation.",
+    )
+    additional_metrics_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        additional_metrics_candidate, missing, "run-context", RAGMode.ON
+    )
+    assert additional_metrics_report.passed
+
+    no_series_candidate = finding_free_candidate(
+        missing,
+        "A required HTTP request metric family returned no series, limiting request "
+        "telemetry for workload interpretation.",
+    )
+    no_series_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        no_series_candidate, missing, "run-context", RAGMode.ON
+    )
+    assert no_series_report.passed
+
+    unrelated_limit_candidate = finding_free_candidate(
+        missing,
+        "The analysis is limited to the recorded workload window.",
+    )
+    unrelated_limit_report = LLMOutputValidator(clock=lambda: NOW).validate(
+        unrelated_limit_candidate, missing, "run-context", RAGMode.ON
+    )
+    assert "missing_coverage_disclosure" in {
+        issue.code for issue in unrelated_limit_report.issues
+    }
 
     invented = missing_candidate.model_copy(
         update={"workload_explanation": "An incident caused request failures."}
@@ -957,6 +1037,8 @@ def test_prompt_and_text_digests_are_stable() -> None:
     assert "say no throttling was observed" in no_findings[0]["content"]
     assert "post-change experiment" in no_findings[1]["content"]
     assert '"workload_observations":[' in first[1]["content"]
+    assert '"value":' not in first[1]["content"]
+    assert '"unit":' not in first[1]["content"]
     assert '"kubernetes_configuration":[' in first[1]["content"]
     assert '"monitoring_coverage":{' in first[1]["content"]
     assert "Do not invent incidents, causes, metrics" in first[0]["content"]

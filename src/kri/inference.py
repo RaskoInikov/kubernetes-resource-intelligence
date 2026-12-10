@@ -39,8 +39,8 @@ from kri.contracts import (
     ValidationIssue,
 )
 
-ADAPTER_VERSION = "1.0"
-PROMPT_VERSION = "1.5"
+ADAPTER_VERSION = "1.1"
+PROMPT_VERSION = "1.7"
 VALIDATOR_VERSION = "1.0"
 _NUMBER_IN_PROSE = re.compile(
     r"(?<![A-Za-z0-9])[-+]?(?:\d+(?:\.\d*)?|\.\d+)"
@@ -53,6 +53,11 @@ _UNSUPPORTED_INCIDENT = re.compile(
 )
 _UNSUPPORTED_ACTION = re.compile(
     r"\b(?:recommend|should|increase|decrease|resize|adjust|change)\b", re.IGNORECASE
+)
+_NUMBER_WORD_IN_PROSE = re.compile(
+    r"\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|"
+    r"hundred|thousand|million|first|second|third)\b",
+    re.IGNORECASE,
 )
 _GENERATE = "__GENERATE__"
 
@@ -299,8 +304,6 @@ def render_messages(
             {
                 "statistic_id": item.statistic_id,
                 "name": item.name,
-                "value": item.value,
-                "unit": item.unit,
                 "aggregation_scope": item.aggregation_scope,
                 "evidence_ids": list(item.evidence_ids),
             }
@@ -359,13 +362,16 @@ def render_messages(
     system = (
         "You are an evidence-grounded Kubernetes resource explanation renderer. "
         "Return only JSON matching the supplied compact schema. Generate a concise "
-        "summary, a workload explanation, and one complete sentence for every "
+        "summary, a workload explanation, and a complete sentence for every "
         "supplied condition, recommendation, and uncertainty without adding diagnoses "
         "or resource values. Write workload_explanation as a cohesive plain-language "
         "paragraph. Describe only supplied CPU, throttling, memory, Kubernetes "
         "configuration, deterministic findings, and monitoring coverage. Explain "
         "observed behavior even when there are no findings. Distinguish no threshold "
-        "finding from proof of health. Mention material missing telemetry. Use "
+        "finding from proof of health. Mention material missing telemetry. When "
+        "monitoring coverage includes a missing required HTTP metric, explicitly "
+        "state that request telemetry is missing, unavailable, limited, or returned "
+        "no series. Use "
         "retrieved knowledge only to interpret supplied "
         "observations. Do not invent incidents, causes, metrics, configuration, or "
         "recommendations. Select only directly relevant supplied knowledge chunk IDs "
@@ -379,7 +385,10 @@ def render_messages(
         "Keep all generated prose free of digits and number words; immutable "
         "numerical claims and "
         "analysis citations are attached after generation. In particular, never "
-        "write zero, one, two, three, first, second, or third. Say supplied pod "
+        "write zero, one, two, three, first, second, or third. Use qualitative "
+        "plural terms such as multiple or affected instead of counts. For example, "
+        "write CPU throttling affects multiple pod containers, never CPU throttling "
+        "affects two pod containers. Say supplied pod "
         "series instead of counting pods, and say no throttling was observed "
         "instead of expressing a zero quantity. Scan every generated sentence for "
         "digits and number words before returning it. Copy "
@@ -501,6 +510,41 @@ def compact_response_schema(
     return schema
 
 
+def _normalize_generated_prose(value: str) -> str:
+    """Generalize unsupported counts without introducing a factual claim.
+
+    The inference artifact retains the unmodified model response. Only prose
+    from the compact live adapter is normalized before independent validation;
+    digits and all other unsupported numerical claims still fail closed.
+    """
+
+    replacements = {
+        "zero": "no",
+        "one": "a",
+        "two": "multiple",
+        "three": "multiple",
+        "four": "multiple",
+        "five": "multiple",
+        "six": "multiple",
+        "seven": "multiple",
+        "eight": "multiple",
+        "nine": "multiple",
+        "ten": "multiple",
+        "hundred": "multiple",
+        "thousand": "multiple",
+        "million": "multiple",
+        "first": "initial",
+        "second": "subsequent",
+        "third": "subsequent",
+    }
+
+    def replace(match: re.Match[str]) -> str:
+        replacement = replacements[match.group(0).lower()]
+        return replacement.capitalize() if match.group(0)[0].isupper() else replacement
+
+    return _NUMBER_WORD_IN_PROSE.sub(replace, value)
+
+
 def _expand_compact_response(
     response: _CompactLLMResponse,
     artifact: LLMInputArtifact,
@@ -548,8 +592,10 @@ def _expand_compact_response(
         package_id=package.package_id,
         package_sha256=artifact.package_sha256,
         rag_mode=rag_mode,
-        summary=response.summary,
-        workload_explanation=response.workload_explanation,
+        summary=_normalize_generated_prose(response.summary),
+        workload_explanation=_normalize_generated_prose(
+            response.workload_explanation
+        ),
         workload_citations=citations(
             tuple(item.evidence_id for item in package.analysis_evidence),
             response.workload_knowledge_citation_ids,
@@ -557,7 +603,7 @@ def _expand_compact_response(
         problems=tuple(
             ProblemExplanation(
                 condition_id=condition.condition_id,
-                explanation=explanation,
+                explanation=_normalize_generated_prose(explanation),
                 numerical_claims=tuple(
                     NumericalClaim(
                         claim_id=f"claim-{condition_index}-{statistic_index}",
@@ -584,7 +630,7 @@ def _expand_compact_response(
         recommendations=tuple(
             RecommendationExplanation(
                 recommendation_id=recommendation.recommendation_id,
-                explanation=explanation,
+                explanation=_normalize_generated_prose(explanation),
                 resource=recommendation.resource,
                 current_value=recommendation.current_value,
                 recommended_value=recommendation.recommended_value,
@@ -601,7 +647,7 @@ def _expand_compact_response(
             GeneratedUncertainty(
                 uncertainty_id=f"uncertainty-{index}",
                 source_text=source_text,
-                explanation=explanation,
+                explanation=_normalize_generated_prose(explanation),
             )
             for index, (source_text, explanation) in enumerate(
                 zip(
@@ -703,15 +749,24 @@ class LLMOutputValidator:
                 for text in package.risks_and_uncertainties
             )
             explanation_lower = candidate.workload_explanation.lower()
-            coverage_disclosed = any(
-                word in explanation_lower
-                for word in ("missing", "unavailable", "incomplete", "limited")
-            ) or bool(
+            coverage_subject = bool(
                 re.search(
-                    r"\bno\s+(?:request|http|application)\s+(?:metrics?|telemetry)\b",
+                    r"\b(?:request|http(?:\s+request)?|application)\s+"
+                    r"(?:metrics?|telemetry)\b",
                     explanation_lower,
                 )
             )
+            coverage_gap = bool(
+                re.search(
+                    r"\b(?:missing|unavailable|incomplete|limited|limiting|absent)\b"
+                    r"|\b(?:returned?|returns?)\s+no\s+series\b"
+                    r"|\b(?:no|requires?\s+additional)\s+"
+                    r"(?:request|http(?:\s+request)?|application)\s+"
+                    r"(?:metrics?|telemetry)\b",
+                    explanation_lower,
+                )
+            )
+            coverage_disclosed = coverage_subject and coverage_gap
             if missing_telemetry and not coverage_disclosed:
                 issue(
                     "missing_coverage_disclosure",

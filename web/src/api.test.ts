@@ -21,7 +21,7 @@ describe("M10 API client", () => {
       replicas: 2,
     };
 
-    await api.deployWorkload(configuration);
+    await api.deployWorkload(configuration, "approved");
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/workload",
@@ -29,6 +29,45 @@ describe("M10 API client", () => {
         method: "PUT",
         body: JSON.stringify(configuration),
         headers: expect.objectContaining({ "X-KRI-Mutation-Approval": "approved" }),
+      }),
+    );
+  });
+
+  it("fails closed before a mutation request without explicit approval", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.deployWorkload({
+      schema_version: "1.0",
+      cpu_request: "50m",
+      cpu_limit: "100m",
+      memory_request: "64Mi",
+      memory_limit: "128Mi",
+      replicas: 2,
+    }, undefined as never)).rejects.toMatchObject({ code: "mutation_approval_required" });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends the independently selected bounded load with explicit approval", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ experiment_id: "ui-exp-1", lifecycle_state: "running" }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const workload = { schema_version: "1.0" as const, cpu_request: "50m", cpu_limit: "100m", memory_request: "64Mi", memory_limit: "128Mi", replicas: 2 };
+    const load = { schema_version: "1.0" as const, workload_mode: "cpu" as const, concurrency: 4, request_rate: 10, duration_seconds: 45 };
+
+    await api.startLoad(workload, load, "approved", "ui-exp-1");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/load-experiments",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ "X-KRI-Mutation-Approval": "approved" }),
+        body: JSON.stringify({ workload, load, experiment_id: "ui-exp-1" }),
       }),
     );
   });

@@ -49,7 +49,7 @@ def test_load_settings_from_environment(monkeypatch: pytest.MonkeyPatch) -> None
     assert str(settings.ollama_url) == "http://ollama.test:11434/"
     assert settings.ollama_model == "test-model"
     assert settings.ollama_model_digest is None
-    assert settings.ollama_timeout_seconds == 300
+    assert settings.ollama_timeout_seconds == 540
     assert settings.llm_temperature == 0
     assert settings.llm_seed == 42
     assert settings.llm_context_tokens == 8192
