@@ -97,7 +97,11 @@ UI sends the existing mutation-approval header. An authorized run verifies
 rollout and restart stability, records the load result, collects a fresh
 observation, runs deterministic analysis and Qdrant retrieval, builds the
 validated input, invokes durable local Qwen3 inference, and independently
-validates the output. Generated prose, retrieved guidance, and immutable
+validates its output. A separately confirmed Apply Configuration action merges
+only deterministic analyzer recommendations into the analyzed workload,
+rejects stale identity or configuration, and synchronizes the UI only after a
+verified rollout; generated prose cannot supply mutation values.
+Generated prose, retrieved guidance, and immutable
 identities are shown as distinct data, while complete measurements and
 deterministic analysis remain in the inspectable artifacts. The LLM Answer adds compact scenario badges sourced
 only from deterministic condition codes and shows root-cause text only when an

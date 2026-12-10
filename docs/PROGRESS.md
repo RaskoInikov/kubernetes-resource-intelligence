@@ -4,11 +4,19 @@
 M18 — Final production-oriented React UI (complete and accepted)
 
 ## Completed
+- The LLM Answer panel now exposes one fail-closed Apply Configuration action.
+  It confirms exact deterministic current-to-recommended values, revalidates the
+  analyzed workload identity and configuration, merges all compatible Python
+  recommendations, uses the existing mutation approval header, verifies the
+  rollout, and then synchronizes Application Resources from the observed state.
+  Cancellation, stale inputs, invalid merges, and rollout errors never update
+  the displayed configuration or report success.
 - Application Resources and Load Experiment now use compact, keyboard-accessible
-  four-option selectors and one parameter panel each. Custom values are retained,
-  validated against the workload/load contracts, and passed unchanged through
-  the existing approved experiment workflow; estimated and measured request
-  counts remain explicitly distinguished.
+  four-option selectors and one parameter panel each. Custom starts from the
+  immediately preceding preset, retains edits while selected, validates against
+  the workload/load contracts, and passes unchanged through the existing
+  approved experiment workflow; estimated and measured request counts remain
+  explicitly distinguished.
 - The M18 playground now uses a responsive 50/50 Experiments and Analysis CSS
   grid. Shared subgrid rows align Application Resources with Pipeline Board,
   Load Experiment with LLM Answer, and the reserved Graphs area with Evidence &

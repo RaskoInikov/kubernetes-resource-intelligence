@@ -128,14 +128,19 @@ reconciliation.
 The single-page Kubernetes LLM Experiment Playground uses an aligned two-column
 Experiments and Analysis dashboard. It provides independent Low, Medium, High,
 and validated Custom resource and load controls. The compact parameter panels
-show the exact selected values and preserve Custom edits while switching.
-Pressing Start Experiment & Analysis is
-the explicit operator action authorizing the selected Deployment resource
+show the exact selected values; entering Custom copies the immediately preceding
+preset and preserves edits while Custom remains selected.
+Pressing Start Experiment & Analysis is the explicit operator action
+authorizing the selected Deployment resource
 change and one bounded disposable load Job. The workflow then verifies rollout readiness and restart stability,
 records actual load outcomes, collects the experiment interval, runs
 deterministic analysis and Qdrant retrieval, and creates unique input,
 operation, and inference identities. Generation stops if verified evidence is
 absent; retained text and ungrounded fallbacks are never substituted. The
+LLM Answer action can apply the current deterministic Python recommendations
+only after showing exact changes for operator confirmation, rechecking workload
+identity and configuration, and verifying the resulting rollout. LLM prose is
+never used as a source of resource quantities. The
 validated schema 1.1 workload explanation is the main answer, while actual
 metrics, monitoring limitations, and retrieved sources remain separate.
 
