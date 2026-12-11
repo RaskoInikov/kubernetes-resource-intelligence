@@ -1,11 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type PipelineApi } from "./api";
 import { App, EvidenceSources, LLMAnswer, mergeRecommendations } from "./App";
-import type { AnalysisReport, BackendOperation, ExperimentRecord, InferenceRunArtifact, LoadConfiguration, OperationalEvidencePackage, ResourceRecommendation, WorkloadConfiguration, WorkloadSnapshot } from "./types";
+import type { AnalysisReport, BackendOperation, ExperimentRecord, InferenceRunArtifact, LoadConfiguration, ObservationSnapshot, OperationalEvidencePackage, ResourceRecommendation, WorkloadConfiguration, WorkloadSnapshot } from "./types";
+import { buildChartModels, MetricsCharts } from "./visualization";
 import retainedAnalysis from "../../results/analyses/experiment-analysis-mxg2xwqi-467e1169.json";
 import retainedEvidence from "../../results/operational-evidence/experiment-analysis-mxg2xwqi-467e1169.json";
 import retainedInference from "../../results/inference/verify-grounded-prose-20261209.json";
+import retainedObservation from "../../results/observations/experiment-observation-mxg2xvpe-16202005.json";
 
 const digest = (character: string) => character.repeat(64);
 const resources = { schema_version: "1.0" as const, cpu_request: "50m", cpu_limit: "100m", memory_request: "64Mi", memory_limit: "128Mi", replicas: 2 };
@@ -15,6 +17,22 @@ const workload: WorkloadSnapshot = {
   pods: [{ name: "pod-a", uid: "pod-a-uid", ready: true, restart_count: 0 }, { name: "pod-b", uid: "pod-b-uid", ready: true, restart_count: 0 }],
   container_resources: [{ container_name: "application", cpu_request: "50m", cpu_limit: "100m", memory_request: "64Mi", memory_limit: "128Mi" }], missing_data: [],
 };
+const metricTimes = ["2026-12-09T10:00:00Z", "2026-12-09T10:00:10Z", "2026-12-09T10:00:20Z"];
+const normalizedSeries = [
+  { signal_name: "cpu_usage_seconds_total", source_metric_name: "container_cpu_usage_seconds_total", metric_kind: "counter" as const, unit: "cpu_seconds", aggregation_scope: "container", labels: { pod: "pod-a", container: "application" }, samples: metricTimes.map((timestamp, index) => ({ timestamp, value: [10, 10.5, 11.5][index] })) },
+  { signal_name: "cpu_cfs_periods_total", source_metric_name: "container_cpu_cfs_periods_total", metric_kind: "counter" as const, unit: "periods", aggregation_scope: "container", labels: { pod: "pod-a", container: "application" }, samples: metricTimes.map((timestamp, index) => ({ timestamp, value: [100, 200, 300][index] })) },
+  { signal_name: "cpu_cfs_throttled_periods_total", source_metric_name: "container_cpu_cfs_throttled_periods_total", metric_kind: "counter" as const, unit: "periods", aggregation_scope: "container", labels: { pod: "pod-a", container: "application" }, samples: metricTimes.map((timestamp, index) => ({ timestamp, value: [10, 35, 55][index] })) },
+  { signal_name: "memory_working_set_bytes", source_metric_name: "container_memory_working_set_bytes", metric_kind: "gauge" as const, unit: "bytes", aggregation_scope: "container", labels: { pod: "pod-a", container: "application" }, samples: metricTimes.map((timestamp, index) => ({ timestamp, value: [64, 72, 80][index] * 1024 ** 2 })) },
+];
+const observation = {
+  schema_version: "1.0", observation_id: "observation", created_at: "2026-12-09T10:00:21Z", workload_snapshot: workload,
+  raw_metrics_snapshot: { schema_version: "1.0", source: "prometheus", collected_at: "2026-12-09T10:00:21Z", interval_start: metricTimes[0], interval_end: metricTimes[2], identity: workload.identity, series: [], missing_data: [
+    { source: "prometheus", field: "kri_http_requests_total", reason: "query returned no series" },
+    { source: "prometheus", field: "kri_http_request_duration_seconds_sum", reason: "query returned no series" },
+    { source: "prometheus", field: "kri_http_request_duration_seconds_count", reason: "query returned no series" },
+  ] },
+  normalized_series: normalizedSeries, quality_report: { status: "degraded", issues: [] }, provenance: { source_digest_sha256: digest("c") },
+} as const;
 const runningExperiment: ExperimentRecord = {
   schema_version: "1.2", experiment_id: "placeholder", workload_configuration: resources, load_configuration: load, lifecycle_state: "running", start_timestamp: "2026-12-09T10:00:00Z", job_uid: "job-1", job_start_timestamp: "2026-12-09T10:00:01Z", end_timestamp: null, termination_reason: null, termination_message: null, termination_source: null, load_summary: null,
 };
@@ -44,7 +62,7 @@ function clientFixture(options: { ready?: boolean; hits?: boolean; accepted?: bo
       ? Promise.reject(new ApiError("Refresh load", 502, "external_dependency_error", "succeeded Job has no load execution summary"))
       : Promise.resolve({ ...succeededExperiment, experiment_id: experimentId, workload_configuration: deployedResources, load_configuration: submittedLoad })),
     stopLoad: vi.fn().mockResolvedValue({ ...succeededExperiment, lifecycle_state: "stopped" }),
-    createObservation: vi.fn().mockImplementation((_range, id) => { observationId = id; const snapshot = currentWorkload(); return Promise.resolve({ schema_version: "1.0", observation_id: id, created_at: "2026-12-09T10:01:02Z", workload_snapshot: options.restartIncrease ? { ...snapshot, pods: snapshot.pods.map((pod, index) => index === 0 ? { ...pod, restart_count: 1 } : pod) } : snapshot, raw_metrics_snapshot: { schema_version: "1.0", source: "prometheus", collected_at: "2026-12-09T10:01:02Z", interval_start: "2026-12-09T10:00:01Z", interval_end: "2026-12-09T10:01:02Z", identity: workload.identity, series: [], missing_data: [] }, quality_report: { status: "complete", issues: [] }, normalized_series: [], provenance: { source_digest_sha256: digest("c") } }); }),
+    createObservation: vi.fn().mockImplementation((_range, id) => { observationId = id; const snapshot = currentWorkload(); return Promise.resolve({ ...observation, observation_id: id, workload_snapshot: options.restartIncrease ? { ...snapshot, pods: snapshot.pods.map((pod, index) => index === 0 ? { ...pod, restart_count: 1 } : pod) } : snapshot, raw_metrics_snapshot: { ...observation.raw_metrics_snapshot, identity: workload.identity } }); }),
     getObservationSummary: vi.fn().mockImplementation(() => Promise.resolve({ observation_id: observationId, created_at: "2026-12-09T10:01:02Z", identity: workload.identity, interval_start: "2026-12-09T10:00:01Z", interval_end: "2026-12-09T10:01:02Z", quality_status: "complete", issue_count: 0, normalized_series_count: 12, sample_count: 96 })),
     analyze: vi.fn().mockImplementation((sourceObservationId, id) => { analysisId = id; return Promise.resolve({ analysis_id: id, observation_id: sourceObservationId, created_at: "2026-12-09T10:01:03Z", sufficiency: "partial", statistics: [{ statistic_id: "cpu-ratio", name: "cpu_throttle_period_ratio", value: 0.42, unit: "ratio", aggregation_scope: "pod-a/application" }], conditions: [{ condition_id: "cpu-pressure", condition_type: "cpu_throttling", severity: "warning", message: "Measured throttling exceeded policy threshold.", observed_value: 0.42, threshold: 0.2 }], recommendations: [{ recommendation_id: "cpu-limit", resource: "cpu_limit", current_value: "100m", recommended_value: "150m", rationale: "bounded headroom", requires_approval: true }], risks_and_uncertainties: ["missing_metric_family: kri_http_requests_total: query returned no series", "missing_metric_family: kri_http_requests_total: query returned no series"] }); }),
     retrieveEvidence: vi.fn().mockImplementation(() => Promise.resolve(hits ? { ...evidence, analysis_id: analysisId, observation_id: observationId } : { ...evidence, analysis_id: analysisId, observation_id: observationId, bundles: [] })),
@@ -62,18 +80,20 @@ function approveAndRun() {
 
 describe("Kubernetes LLM Experiment Playground", () => {
   it("renders scenario and root-cause text from the accepted retained inference", () => {
-    render(<><LLMAnswer analysis={retainedAnalysis as AnalysisReport} artifact={retainedInference.artifact as InferenceRunArtifact} /><EvidenceSources evidence={retainedEvidence as OperationalEvidencePackage} /></>);
+    render(<><LLMAnswer analysis={retainedAnalysis as AnalysisReport} artifact={retainedInference.artifact as InferenceRunArtifact} /><EvidenceSources evidence={retainedEvidence as OperationalEvidencePackage} observation={retainedObservation as ObservationSnapshot} analysis={retainedAnalysis as AnalysisReport} requested={resources} /></>);
 
     expect(screen.getByText("cpu throttling high", { selector: ".scenario-tag" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Root Cause" })).toBeInTheDocument();
     expect(screen.getByText("CPU throttling high condition indicates CFS throttling is high")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Recommendation" })).toBeInTheDocument();
     expect(screen.getByText("Increase the CPU limit to provide bounded headroom for throttling mitigation")).toBeInTheDocument();
-    expect(screen.getByText(/100m → 130m/)).toBeInTheDocument();
+    expect(screen.getAllByText(/100m → 130m/)).toHaveLength(2);
     expect(screen.getAllByText("Runbook: Diagnose CPU Throttling")).toHaveLength(4);
     expect(screen.getByText("Runbook: Diagnose Memory Requests and Limits")).toBeInTheDocument();
-    expect(screen.getByText("score 0.5017233192105263")).toBeInTheDocument();
+    expect(screen.getByText(/recommendation increase-cpu-limit · score 0\.5017233192105263/)).toBeInTheDocument();
     expect(screen.getByText("runbook-cpu-throttling-chunk-002")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Observed Evidence" })).toBeInTheDocument();
+    expect(screen.getAllByText("kri-workload-58f6f98f8f-l84xc", { selector: ".statistic-row small" }).length).toBeGreaterThan(0);
   });
 
   it("shows only validated model explanations matched to deterministic conditions", () => {
@@ -175,6 +195,7 @@ describe("Kubernetes LLM Experiment Playground", () => {
   it("renders the aligned dashboard with compact independent four-option selectors", () => {
     const { container } = render(<App client={clientFixture()} pollIntervalMs={0} scrapeWaitMs={0} />);
 
+    expect(screen.getByText("Configure Kubernetes resources, run controlled load tests, and analyze results with Qwen3.")).toBeInTheDocument();
     const dashboard = container.querySelector(".dashboard-grid");
     const experiments = container.querySelector(".experiments-column");
     const analysis = container.querySelector(".analysis-column");
@@ -191,10 +212,67 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(loadPanel?.querySelectorAll(".selector-option")).toHaveLength(4);
     expect(resourcesPanel?.querySelectorAll(".parameter-panel")).toHaveLength(1);
     expect(loadPanel?.querySelectorAll(".parameter-panel")).toHaveLength(1);
+    expect(loadPanel?.querySelector(".run-summary")).toHaveTextContent("450 scheduled");
+    expect(experiments?.querySelector(".column-heading .run-summary")).not.toBeInTheDocument();
+    const timeline = container.querySelector(".pipeline-timeline");
+    expect(timeline?.querySelectorAll(".timeline-stage")).toHaveLength(10);
+    expect([...timeline!.querySelectorAll(".timeline-label")].map((node) => node.textContent)).toEqual([
+      "Check dependencies", "Apply approved resources", "Verify rollout", "Run bounded load", "Collect fresh observation",
+      "Analyze metrics", "Retrieve Qdrant evidence", "Build validated LLM input", "Generate with Qwen3", "Validate fresh output",
+    ]);
     expect(screen.queryByText("Traffic Mode")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Pipeline Board" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Graphs" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Evidence & Sources" })).toBeInTheDocument();
+    expect(screen.queryByText("Run identity and immutable artifact")).not.toBeInTheDocument();
+    expect(screen.queryByText("Any resource change still requires explicit approval.")).not.toBeInTheDocument();
+  });
+
+  it("maps actual counter and gauge samples into Pod charts with requested and observed thresholds", () => {
+    const httpSeries = [
+      { signal_name: "http_requests_total", source_metric_name: "kri_http_requests_total", metric_kind: "counter" as const, unit: "requests", aggregation_scope: "route", labels: { pod: "pod-a", route: "/work" }, samples: metricTimes.map((timestamp, index) => ({ timestamp, value: [0, 10, 30][index] })) },
+      { signal_name: "http_request_duration_seconds_sum", source_metric_name: "kri_http_request_duration_seconds_sum", metric_kind: "histogram_sum" as const, unit: "seconds", aggregation_scope: "route", labels: { pod: "pod-a", route: "/work" }, samples: metricTimes.map((timestamp, index) => ({ timestamp, value: [0, 1, 3][index] })) },
+      { signal_name: "http_request_duration_seconds_count", source_metric_name: "kri_http_request_duration_seconds_count", metric_kind: "histogram_count" as const, unit: "observations", aggregation_scope: "route", labels: { pod: "pod-a", route: "/work" }, samples: metricTimes.map((timestamp, index) => ({ timestamp, value: [0, 10, 30][index] })) },
+    ];
+    const charts = buildChartModels({ ...observation, normalized_series: [...normalizedSeries, ...httpSeries] } as unknown as ObservationSnapshot, resources);
+    const cpu = charts.find((chart) => chart.id === "cpu")!;
+    const throttle = charts.find((chart) => chart.id === "throttle")!;
+    const memory = charts.find((chart) => chart.id === "memory")!;
+
+    expect(cpu.lines.find((line) => line.label === "pod-a")?.points).toEqual([
+      { timestamp: metricTimes[1], value: 50 }, { timestamp: metricTimes[2], value: 100 },
+    ]);
+    expect(cpu.lines.map((line) => line.label)).toEqual(expect.arrayContaining(["Requested request (50m)", "Requested limit (100m)", "Observed request (50m)", "Observed limit (100m)"]));
+    expect(throttle.lines[0].points).toEqual([{ timestamp: metricTimes[1], value: 25 }, { timestamp: metricTimes[2], value: 20 }]);
+    expect(memory.lines[0].points.map((point) => point.value)).toEqual([64, 72, 80]);
+    expect(charts.find((chart) => chart.id === "requests")?.lines[0].points.map((point) => point.value)).toEqual([1, 2]);
+    expect(charts.find((chart) => chart.id === "latency")?.lines[0].points.map((point) => point.value)).toEqual([100, 100]);
+  });
+
+  it("renders concise unavailable states for genuinely missing HTTP metrics", () => {
+    render(<MetricsCharts observation={observation as unknown as ObservationSnapshot} requested={resources} />);
+
+    expect(screen.getByRole("img", { name: "CPU usage time series" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "CPU throttling time series" })).toBeInTheDocument();
+    expect(screen.getByText("Unavailable: kri_http_requests_total: query returned no series")).toBeInTheDocument();
+    expect(screen.getByText("Unavailable: kri_http_request_duration_seconds_sum: query returned no series")).toBeInTheDocument();
+    expect(screen.queryByText(/0 requests\/sec/)).not.toBeInTheDocument();
+  });
+
+  it("shows only available load progress before replacing it with measured counts", async () => {
+    const client = clientFixture();
+    let finishLoad!: (record: ExperimentRecord) => void;
+    const pendingLoad = new Promise<ExperimentRecord>((resolve) => { finishLoad = resolve; });
+    vi.mocked(client.getLoad).mockReturnValueOnce(pendingLoad);
+    const { container } = render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />);
+
+    approveAndRun();
+    expect(await screen.findByText("Actual counts pending · running")).toBeInTheDocument();
+    expect(container.querySelector(".run-summary")).not.toHaveTextContent("0 completed");
+    await act(async () => { finishLoad(succeededExperiment); });
+    expect(await screen.findByText("CFS quota enforcement is a possible explanation for the measured throttling.")).toBeInTheDocument();
+    expect(container.querySelector(".run-summary")).toHaveTextContent("450 completed");
+    expect(container.querySelector(".run-summary")).toHaveTextContent("449 succeeded");
   });
 
   it("initializes Custom from the immediately preceding independent preset and preserves edits in Custom", () => {
@@ -284,7 +362,18 @@ describe("Kubernetes LLM Experiment Playground", () => {
     render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />); approveAndRun();
     expect(await screen.findByText("CFS quota enforcement is a possible explanation for the measured throttling.")).toBeInTheDocument();
 
+    let finishMutation!: () => void;
+    const pendingMutation = new Promise<void>((resolve) => { finishMutation = resolve; });
+    vi.mocked(client.getWorkload)
+      .mockResolvedValueOnce(workload)
+      .mockResolvedValueOnce({ ...workload, container_resources: [{ ...workload.container_resources[0], cpu_limit: "150m" }] });
+    vi.mocked(client.deployWorkload).mockReturnValueOnce(pendingMutation);
+
     fireEvent.click(screen.getByRole("button", { name: "Apply Configuration" }));
+    expect(await screen.findByRole("button", { name: "Applying resources…" })).toBeDisabled();
+    expect(screen.getByText("Submitting the explicitly approved Kubernetes resource update.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Low resources" })).toBeChecked();
+    await act(async () => { finishMutation(); });
     expect(await screen.findByText("Configuration applied and rollout verified.")).toBeInTheDocument();
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("cpu limit: 100m → 150m"));
     expect(client.deployWorkload).toHaveBeenLastCalledWith({ ...resources, cpu_limit: "150m" }, "approved");
@@ -339,12 +428,13 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(screen.getByText("cpu throttling", { selector: ".scenario-tag" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Recommendation" })).toBeInTheDocument();
     expect(screen.getByText("Bounded CPU headroom may reduce quota enforcement.")).toBeInTheDocument();
-    expect(screen.getByText(/100m → 150m/)).toBeInTheDocument();
+    expect(screen.getAllByText(/100m → 150m/)).toHaveLength(2);
     expect(screen.queryByRole("heading", { name: "Analysis Results" })).not.toBeInTheDocument();
-    expect(screen.getByText("score 0.6180432516666666")).toBeInTheDocument();
+    expect(screen.getByText(/score 0\.6180432516666666/)).toBeInTheDocument();
     expect(screen.getByText("cpu-chunk-1")).toBeInTheDocument();
-    expect(screen.getByText(/Query: How to interpret measured CPU throttling/)).toBeInTheDocument();
+    expect(screen.queryByText(/Query: How to interpret measured CPU throttling/)).not.toBeInTheDocument();
     expect(document.querySelector(".run-summary")).toHaveTextContent("450 completed");
+    expect([...document.querySelectorAll(".timeline-status")].map((node) => node.textContent)).toEqual(Array(10).fill("complete"));
     expect(client.deployWorkload).toHaveBeenCalledWith(resources, "approved");
     expect(client.startLoad).toHaveBeenCalledWith(resources, load, "approved", expect.stringMatching(/^ui-exp-/));
     expect(client.createObservation).toHaveBeenCalledWith(expect.objectContaining({ interval_start: "2026-12-09T10:00:01Z", step_seconds: 15 }), expect.stringMatching(/^experiment-observation-/));
@@ -353,6 +443,8 @@ describe("Kubernetes LLM Experiment Playground", () => {
   it("fails closed before mutation when dependencies are unavailable", async () => {
     const client = clientFixture({ ready: false }); render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />); approveAndRun();
     expect(await screen.findByRole("alert")).toHaveTextContent("qdrant: offline");
+    expect(document.querySelector(".timeline-stage:first-child")).toHaveClass("failed");
+    expect(document.querySelectorAll(".timeline-stage.waiting")).toHaveLength(9);
     expect(client.deployWorkload).not.toHaveBeenCalled();
   });
 
@@ -380,6 +472,6 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(screen.getByText("REJECTED", { selector: ".validation" })).toBeInTheDocument();
     expect(screen.queryByText("CFS quota enforcement is a possible explanation for the measured throttling.")).not.toBeInTheDocument();
     expect(screen.getByText("cpu throttling", { selector: ".scenario-tag" })).toBeInTheDocument();
-    expect(screen.getByText(/100m → 150m/)).toBeInTheDocument();
+    expect(screen.getAllByText(/100m → 150m/)).toHaveLength(2);
   });
 });

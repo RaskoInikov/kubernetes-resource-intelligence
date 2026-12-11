@@ -86,6 +86,16 @@ export interface MetricSeries {
   samples: MetricSample[];
 }
 
+export interface NormalizedMetricSeries {
+  signal_name: string;
+  source_metric_name: string;
+  metric_kind: "counter" | "gauge" | "histogram_bucket" | "histogram_sum" | "histogram_count";
+  unit: string;
+  aggregation_scope: string;
+  labels: Record<string, string>;
+  samples: MetricSample[];
+}
+
 export interface RawMetricsSnapshot extends JsonObject {
   collected_at: string;
   interval_start: string;
@@ -99,7 +109,7 @@ export interface ObservationSnapshot extends JsonObject {
   observation_id: string;
   created_at: string;
   quality_report: { status: string; issues: Array<Record<string, unknown>> };
-  normalized_series: unknown[];
+  normalized_series: NormalizedMetricSeries[];
   workload_snapshot: WorkloadSnapshot;
   raw_metrics_snapshot: RawMetricsSnapshot;
   provenance: { source_digest_sha256: string };
@@ -123,6 +133,8 @@ export interface CalculatedStatistic extends JsonObject {
   value: number;
   unit: string;
   aggregation_scope: string;
+  labels?: Record<string, string>;
+  evidence_ids?: string[];
 }
 
 export interface DetectedCondition extends JsonObject {
@@ -132,6 +144,8 @@ export interface DetectedCondition extends JsonObject {
   message: string;
   observed_value: number;
   threshold: number;
+  statistic_ids?: string[];
+  evidence_ids?: string[];
 }
 
 export interface ResourceRecommendation extends JsonObject {
@@ -140,7 +154,22 @@ export interface ResourceRecommendation extends JsonObject {
   current_value: string;
   recommended_value: string;
   rationale: string;
+  condition_ids?: string[];
+  statistic_ids?: string[];
+  evidence_ids?: string[];
   requires_approval: true;
+}
+
+export interface AnalysisEvidence extends JsonObject {
+  evidence_id: string;
+  source: "normalized_series" | "workload_configuration" | "quality_report";
+  signal_name: string | null;
+  resource_field: string | null;
+  labels: Record<string, string>;
+  interval_start: string | null;
+  interval_end: string | null;
+  sample_count: number;
+  description: string;
 }
 
 export interface AnalysisReport extends JsonObject {
@@ -151,6 +180,7 @@ export interface AnalysisReport extends JsonObject {
   statistics: CalculatedStatistic[];
   conditions: DetectedCondition[];
   recommendations: ResourceRecommendation[];
+  evidence?: AnalysisEvidence[];
   risks_and_uncertainties: string[];
 }
 
@@ -173,6 +203,10 @@ export interface RetrievalHit {
 export interface EvidenceBundle {
   query_id: string;
   query_kind: string;
+  source_id?: string;
+  condition_ids?: string[];
+  statistic_ids?: string[];
+  analysis_evidence_ids?: string[];
   query: string;
   retrieval: { hits: RetrievalHit[] };
 }

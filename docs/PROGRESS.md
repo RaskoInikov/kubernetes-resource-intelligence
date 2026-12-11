@@ -4,6 +4,16 @@
 M18 — Final production-oriented React UI (complete and accepted)
 
 ## Completed
+- The M18 dashboard now renders the fresh immutable observation as compact
+  per-Pod CPU, throttling, memory, request-rate, and mean-latency traces. CPU
+  and memory charts distinguish the requested configuration from the resources
+  actually observed in Kubernetes; counter resets and unavailable metric
+  families remain missing rather than being interpolated or replaced with
+  zero. Evidence & Sources separates exact deterministic statistics and
+  recommendation references from deduplicated Qdrant chunks, exact retrieval
+  scores, and source identities. The visible inference identity expander and
+  repeated approval notice were removed without changing stored provenance,
+  validation, or mutation approval enforcement.
 - The LLM Answer panel now exposes one fail-closed Apply Configuration action.
   It confirms exact deterministic current-to-recommended values, revalidates the
   analyzed workload identity and configuration, merges all compatible Python

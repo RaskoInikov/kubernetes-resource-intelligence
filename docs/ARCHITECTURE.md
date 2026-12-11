@@ -613,9 +613,13 @@ Deployment change and load Job separately; only then does the client attach the
 backend's required mutation-approval header. It polls the backend-owned rollout
 and experiment records, rejects Pod identity or restart-count instability, and
 uses the recorded Job interval for fresh collection. It clearly separates
-measured, deterministic, retrieved, generated, and validated data and performs
-no metric calculation, diagnosis, direct dependency access, or recommendation
-application.
+measured, deterministic, retrieved, generated, and validated data. Its charts
+perform presentation-only adjacent counter-delta/rate mapping over the returned
+immutable observation; reset, unmatched, and unavailable intervals are omitted
+rather than repaired. Those display series never feed findings or
+recommendations. The browser performs no diagnosis, direct dependency access,
+or recommendation calculation; approved recommendation application still uses
+the backend mutation boundary.
 
 The optimized client is deployable as static assets behind a same-origin
 reverse proxy, with runtime API configuration, accessibility, security headers,
