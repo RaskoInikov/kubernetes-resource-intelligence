@@ -1,7 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, api, type PipelineApi } from "./api";
 import type {
   AnalysisReport,
+  ArtifactEntry,
+  GeneratedCitation,
+  RawMetricsSnapshot,
   BackendOperation,
   ExperimentRecord,
   InferenceRunArtifact,
@@ -14,7 +17,8 @@ import type {
   WorkloadIdentity,
   WorkloadSnapshot,
 } from "./types";
-import { EvidenceContent, MetricsCharts } from "./visualization";
+import { chartForSignal, EvidenceContent, MetricsCharts, sourceAnchor } from "./visualization";
+import { reopenResult, type HistoricalResult } from "./history";
 
 const TERMINAL_OPERATIONS = new Set(["succeeded", "failed", "cancelled", "timed_out"]);
 const TERMINAL_EXPERIMENTS = new Set(["succeeded", "failed", "stopped"]);
@@ -111,7 +115,7 @@ function PresetSelector<T extends string>({ name, value, options, onChange }: { 
   return <div className="preset-selector" role="radiogroup" aria-label={`${name} presets`}><div className="selector-line" aria-hidden="true" />{options.map((option) => <label className={`selector-option ${value === option.id ? "selected" : ""}`} key={option.id}><input aria-label={`${option.label} ${name}`} type="radio" name={name} value={option.id} checked={value === option.id} onChange={() => onChange(option.id)} /><span className="selector-marker" aria-hidden="true" /><span className="selector-label">{option.label}</span></label>)}</div>;
 }
 
-type TitleIconName = "app" | "experiments" | "analysis" | "resources" | "load" | "pipeline" | "answer" | "graphs" | "evidence";
+type TitleIconName = "app" | "experiments" | "analysis" | "resources" | "load" | "pipeline" | "answer" | "graphs" | "evidence" | "history" | "sun" | "moon" | "play";
 
 function TitleIcon({ name }: { name: TitleIconName }) {
   const paths: Record<TitleIconName, ReactNode> = {
@@ -123,37 +127,25 @@ function TitleIcon({ name }: { name: TitleIconName }) {
     pipeline: <><rect width="6" height="6" x="3" y="3" rx="1" /><rect width="6" height="6" x="15" y="15" rx="1" /><path d="M9 6h4a2 2 0 0 1 2 2v7M15 18h-4a2 2 0 0 1-2-2V9" /></>,
     answer: <><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" /><path d="M8 9h8M8 13h5" /></>,
     graphs: <><path d="M3 3v18h18" /><path d="m7 16 4-5 4 3 5-7" /></>,
+    history: <><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6" /><path d="M12 7v5l3 2" /></>,
+    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
+    moon: <path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z" />,
+    play: <path d="m8 5 12 7-12 7Z" />,
     evidence: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" /><path d="M8 7h8M8 11h6" /></>,
   };
   return <svg className="title-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
 
-function PanelTitle({ icon, id, children }: { icon: TitleIconName; id?: string; children: ReactNode }) {
-  return <h2 id={id} className="title-with-icon"><TitleIcon name={icon} />{children}</h2>;
-}
-
-function StageIcon({ index }: { index: number }) {
-  const paths: ReactNode[] = [
-    <><path d="M4 12h3l2-4 3 8 2-4h6" /><path d="M4 5h16v14H4z" /></>,
-    <><path d="M4 7h10M4 17h16M14 7h6M10 4v6M15 14v6" /></>,
-    <><path d="M5 12 10 17 20 7" /><circle cx="12" cy="12" r="9" /></>,
-    <><path d="M12 14 16 10" /><path d="M4 19a9 9 0 1 1 16 0" /></>,
-    <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></>,
-    <><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></>,
-    <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" /><path d="M8 7h8M8 11h6" /></>,
-    <><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4" /></>,
-    <><path d="M12 3 14 8l5 2-5 2-2 5-2-5-5-2 5-2z" /><path d="m18 16 1 2 2 1-2 1-1 2-1-2-2-1 2-1z" /></>,
-    <><path d="M12 3 20 7v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7z" /><path d="m8.5 12 2.2 2.2 4.8-4.8" /></>,
-  ];
-  return <svg className="stage-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[index]}</svg>;
+function PanelTitle({ icon, id, as: Heading = "h2", children }: { icon: TitleIconName; id?: string; as?: "h2" | "h3"; children: ReactNode }) {
+  return <Heading id={id} className="title-with-icon"><TitleIcon name={icon} />{children}</Heading>;
 }
 
 function ResourceValues({ configuration }: { configuration: WorkloadConfiguration }) {
-  return <dl className="parameter-grid"><div><dt>CPU Request</dt><dd>{configuration.cpu_request}</dd></div><div><dt>CPU Limit</dt><dd>{configuration.cpu_limit}</dd></div><div><dt>Memory Request</dt><dd>{configuration.memory_request}</dd></div><div><dt>Memory Limit</dt><dd>{configuration.memory_limit}</dd></div><div><dt>Replicas</dt><dd>{configuration.replicas}</dd></div></dl>;
+  return <dl className="parameter-grid"><div><dt>CPU Request</dt><dd>{configuration.cpu_request}</dd></div><div><dt>CPU Limit</dt><dd>{configuration.cpu_limit}</dd></div><div><dt>Memory Request</dt><dd>{configuration.memory_request}</dd></div><div><dt>Memory Limit</dt><dd>{configuration.memory_limit}</dd></div><div><dt>Replicas</dt><dd>{configuration.replicas} {configuration.replicas === 1 ? "Pod" : "Pods"}</dd></div></dl>;
 }
 
 function LoadValues({ configuration }: { configuration: LoadConfiguration }) {
-  return <dl className="parameter-grid load-parameters"><div><dt>Request Rate</dt><dd>{configuration.request_rate} req/s</dd></div><div><dt>Concurrency</dt><dd>{configuration.concurrency}</dd></div><div><dt>Duration</dt><dd>{configuration.duration_seconds}s</dd></div></dl>;
+  return <dl className="parameter-grid load-parameters"><div><dt>Request Rate</dt><dd>{configuration.request_rate} req/s</dd></div><div><dt>Concurrency</dt><dd>{configuration.concurrency} {configuration.concurrency === 1 ? "worker" : "workers"}</dd></div><div><dt>Duration</dt><dd>{configuration.duration_seconds} s</dd></div></dl>;
 }
 
 function NumericField({ label, value, unit, error, onChange, integer = true }: { label: string; value: string; unit: string; error?: string; onChange: (value: string) => void; integer?: boolean }) {
@@ -253,11 +245,18 @@ function configurationFromSnapshot(snapshot: WorkloadSnapshot): WorkloadConfigur
   return validWorkloadConfiguration(configuration) ? configuration : null;
 }
 
-export function LLMAnswer({ analysis, artifact }: { analysis: AnalysisReport | null; artifact: InferenceRunArtifact | null }) {
+export function LLMAnswer({ analysis, artifact, evidence = null }: { analysis: AnalysisReport | null; artifact: InferenceRunArtifact | null; evidence?: OperationalEvidencePackage | null }) {
   const scenarios = [...new Set((analysis?.conditions ?? []).map((condition) => condition.condition_type))];
   const conditionIds = new Set((analysis?.conditions ?? []).map((condition) => condition.condition_id));
   const acceptedCandidate = artifact?.status === "accepted" && artifact.candidate && artifact.validation?.passed ? artifact.candidate : null;
-  const rootCauses = [...new Set((acceptedCandidate?.problems ?? []).filter((problem) => conditionIds.has(problem.condition_id)).map((problem) => problem.explanation).filter(Boolean))];
+  const rootCauses = new Map<string, { citations: GeneratedCitation[]; conditionIds: string[] }>();
+  for (const problem of acceptedCandidate?.problems ?? []) {
+    if (!conditionIds.has(problem.condition_id) || !problem.explanation) continue;
+    const source = rootCauses.get(problem.explanation) ?? { citations: [], conditionIds: [] };
+    source.citations.push(...problem.citations ?? []);
+    source.conditionIds.push(problem.condition_id);
+    rootCauses.set(problem.explanation, source);
+  }
   const recommendations = (analysis?.recommendations ?? []).flatMap((recommendation) => {
     const generated = acceptedCandidate?.recommendations.find((item) => item.recommendation_id === recommendation.recommendation_id);
     if (!generated) return [{ recommendation, explanation: recommendation.rationale }];
@@ -267,26 +266,204 @@ export function LLMAnswer({ analysis, artifact }: { analysis: AnalysisReport | n
       ? [{ recommendation, explanation: generated?.explanation ?? recommendation.rationale }]
       : [];
   });
+  const availableChunks = new Map(evidence?.bundles.flatMap((bundle) => bundle.retrieval.hits
+    .map(({ chunk }) => [chunk.chunk_id, chunk.section] as const)));
+  function sourceLinks(citations: GeneratedCitation[] = [], sourceConditions: string[] = []) {
+    const links = new Map<string, string>();
+    const conditions = analysis?.conditions.filter((item) => sourceConditions.includes(item.condition_id)) ?? [];
+    const statisticIds = new Set(conditions.flatMap((item) => item.statistic_ids ?? []));
+    const evidenceIds = new Set([
+      ...conditions.flatMap((item) => item.evidence_ids ?? []),
+      ...(analysis?.statistics.filter((item) => statisticIds.has(item.statistic_id)).flatMap((item) => item.evidence_ids ?? []) ?? []),
+    ]);
+    for (const citation of citations) {
+      if (citation.source === "knowledge_chunk" && availableChunks.has(citation.source_id)) {
+        links.set(sourceAnchor("chunk", citation.source_id), `Qdrant citation · ${availableChunks.get(citation.source_id)}`);
+      } else if (citation.source === "analysis_evidence") {
+        evidenceIds.add(citation.source_id);
+      }
+    }
+    for (const item of analysis?.evidence ?? []) {
+      if (!evidenceIds.has(item.evidence_id)) continue;
+      const chart = chartForSignal(item.signal_name ?? "");
+      if (chart) links.set(`chart-${chart.id}`, `Prometheus chart · ${chart.title}`);
+    }
+    return links.size > 0 && <div className="answer-links">{[...links].map(([id, label]) => (
+      <a href={`#${id}`} key={id} onClick={() => {
+        const target = document.getElementById(id);
+        const details = target?.closest("details");
+        if (details) details.open = true;
+        const citation = target?.querySelector("details");
+        if (citation) citation.open = true;
+        target?.focus({ preventScroll: true });
+      }}>{label} ↗</a>
+    ))}</div>;
+  }
+
   return <div className="answer-copy">
-    {!artifact && <p className="empty">Complete an approved experiment to generate a new, source-bound Qwen3 explanation.</p>}
-    {artifact && !acceptedCandidate && <div className="untrusted" role="status"><strong>No validated answer is available.</strong><p>{artifact.failure?.message ?? artifact.validation?.issues.map((issue) => issue.message).join("; ") ?? "The generated output was rejected by independent validation."}</p></div>}
-    {acceptedCandidate && <p className="summary">{acceptedCandidate.workload_explanation ?? acceptedCandidate.summary}</p>}
-    {scenarios.length > 0 && <div className="scenario-row" aria-label="Detected scenarios">{scenarios.map((scenario) => <span className="scenario-tag" key={scenario}>{scenario.replaceAll("_", " ")}</span>)}</div>}
-    {analysis && scenarios.length === 0 && <p className="muted">No deterministic scenario was detected for this workload.</p>}
-    {analysis && analysis.conditions.length > 0 && <section className="root-cause"><h3>Root Cause</h3>{rootCauses.length ? rootCauses.map((explanation) => <p key={explanation}>{explanation}</p>) : <p className="muted">Validated model explanation unavailable.</p>}</section>}
-    {recommendations.length > 0 && <section className="recommendation-section"><h3>Recommendation</h3>{recommendations.map(({ recommendation, explanation }) => <div className="answer-recommendation" key={recommendation.recommendation_id}><p>{explanation}</p><p className="recommendation-value"><strong>{recommendation.resource.replaceAll("_", " ")}</strong> {recommendation.current_value} → {recommendation.recommended_value}</p></div>)}</section>}
+    <PanelTitle icon="answer" as="h3">Answer</PanelTitle>
+    {scenarios.length > 0 && <div className="scenario-row" aria-label="Detected scenarios">
+      {scenarios.map((scenario) => <span className="scenario-tag" key={scenario}>{scenario.replaceAll("_", " ")}</span>)}
+    </div>}
+    <section className="answer-section">
+      <PanelTitle icon="answer" as="h3">Summary</PanelTitle>
+      {!artifact && <p className="empty">Run an experiment or open a saved result from History.</p>}
+      {artifact && !acceptedCandidate && <div className="untrusted" role="status"><strong>No validated answer is available.</strong>
+        <p>{artifact.failure?.message ?? artifact.validation?.issues.map((issue) => issue.message).join("; ") ?? "The generated output was rejected by independent validation."}</p>
+      </div>}
+      {acceptedCandidate && <><p className="summary">{acceptedCandidate.workload_explanation ?? acceptedCandidate.summary}</p>{sourceLinks(acceptedCandidate.workload_citations)}</>}
+      {analysis && scenarios.length === 0 && <p className="muted">No deterministic scenario was detected for this workload.</p>}
+    </section>
+    {analysis && analysis.conditions.length > 0 && <section className="answer-section root-cause">
+      <PanelTitle icon="analysis" as="h3">Root Cause</PanelTitle>
+      {rootCauses.size ? [...rootCauses].map(([explanation, source]) => <div key={explanation}>
+        <p>{explanation}</p>{sourceLinks(source.citations, source.conditionIds)}
+      </div>) : <p className="muted">Validated model explanation unavailable.</p>}
+    </section>}
+    {recommendations.length > 0 && <section className="answer-section recommendation-section">
+      <PanelTitle icon="resources" as="h3">Recommendation</PanelTitle>
+      <div className="recommendation-table">
+        <table>
+          <thead><tr><th scope="col">Resource</th><th scope="col">Current</th><th scope="col">Recommended</th></tr></thead>
+          <tbody>{recommendations.map(({ recommendation, explanation }) => (
+            <tr key={recommendation.recommendation_id}>
+              <th scope="row">{recommendation.resource.replaceAll("_", " ")}<small>{explanation}</small></th>
+              <td><code>{recommendation.current_value}</code></td>
+              <td><code>{recommendation.recommended_value}</code></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>}
     {analysis && recommendations.length === 0 && <p className="muted">No deterministic resource recommendation was produced for this workload.</p>}
   </div>;
 }
 
 export function EvidenceSources({ evidence, observation = null, analysis = null, requested = null }: { evidence: OperationalEvidencePackage; observation?: ObservationSnapshot | null; analysis?: AnalysisReport | null; requested?: WorkloadConfiguration | null }) {
   const hits = evidence.bundles.flatMap((bundle) => bundle.retrieval.hits.map((hit) => ({ query: bundle.query, hit })));
-  return <section className="panel dashboard-panel evidence-panel" aria-labelledby="evidence-heading"><div className="panel-heading"><PanelTitle icon="evidence" id="evidence-heading">Evidence &amp; Sources</PanelTitle><span className="count">{hits.length} retrieved</span></div>
+  return <section className="evidence-panel" aria-labelledby="evidence-heading"><div className="panel-heading"><PanelTitle icon="evidence" id="evidence-heading" as="h3">Evidence &amp; Sources</PanelTitle><span className="count">{hits.length} retrieved</span></div>
     <EvidenceContent evidence={evidence} observation={observation} analysis={analysis} requested={requested} />
   </section>;
 }
 
+function RunCountdown({ experiment }: { experiment: ExperimentRecord | null }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(interval);
+  }, []);
+  const duration = experiment?.load_configuration.duration_seconds ?? 0;
+  const start = Date.parse(experiment?.job_start_timestamp ?? "");
+  const remaining = Number.isFinite(start) ? Math.min(duration, Math.max(0, Math.ceil((start + duration * 1000 - now) / 1000))) : null;
+  const clock = remaining === null ? "—:—" : `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
+  return <div className="run-countdown">
+    <div><strong>{remaining === null ? "Waiting for load to start" : remaining > 0 ? "Bounded load running" : "Waiting for Job result"}</strong><time>{clock}</time></div>
+    <progress aria-label="Elapsed bounded load time" max={duration || 1} value={remaining === null ? undefined : duration - remaining} />
+  </div>;
+}
+
+function RunHistory({ client, onResult, onClose }: {
+  client: PipelineApi;
+  onResult: (result: HistoricalResult, key: string) => void;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const request = useRef(0);
+  const [entries, setEntries] = useState<ArtifactEntry[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadPage(cursor?: string) {
+    const version = ++request.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const page = await client.listArtifacts("inference", cursor);
+      if (version !== request.current) return;
+      const valid = page.entries.filter((entry) => entry.validation_status === "valid");
+      setEntries((current) => {
+        const previous = cursor ? current : [];
+        const byKey = new Map([...previous, ...valid].map((entry) => [entry.artifact_key, entry]));
+        return [...byKey.values()].sort((first, second) => (second.created_at ?? "").localeCompare(first.created_at ?? ""));
+      });
+      setNextCursor(page.next_cursor);
+    } catch (caught) {
+      if (version === request.current) setError(failureMessage(caught));
+    } finally {
+      if (version === request.current) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal?.();
+    void loadPage();
+    return () => { request.current += 1; };
+  }, [client]);
+
+  async function open(entry: ArtifactEntry) {
+    const version = ++request.current;
+    setOpening(entry.artifact_key);
+    setError(null);
+    try {
+      const result = await reopenResult(client, entry);
+      if (version === request.current) {
+        dialog.current?.close?.();
+        onResult(result, entry.artifact_key);
+      }
+    } catch (caught) {
+      if (version === request.current) setError(failureMessage(caught));
+    } finally {
+      if (version === request.current) setOpening(null);
+    }
+  }
+
+  function dismiss() {
+    dialog.current?.close?.();
+    onClose();
+  }
+
+  return <dialog ref={dialog} className="history-dialog panel" aria-labelledby="history-heading"
+    onCancel={(event) => { event.preventDefault(); dismiss(); }}>
+    <header className="panel-heading">
+      <PanelTitle icon="history" id="history-heading">Run history</PanelTitle>
+      <button className="glass-button" onClick={dismiss}>Close</button>
+    </header>
+    <p className="muted">Open a saved answer and its original evidence for incident review.</p>
+    {error && <p className="error-banner" role="alert">{error}</p>}
+    {loading && <p role="status">Loading saved results…</p>}
+    {!loading && !error && !entries.length && <p className="empty">No saved results on this page.</p>}
+    <ul className="history-runs">{entries.map((entry) => (
+      <li key={entry.artifact_key}>
+        <div><strong>{entry.artifact_id}</strong><small>{entry.created_at ?? "Time unavailable"} · {entry.status ?? "Status unavailable"}</small></div>
+        <button className="glass-button" disabled={opening !== null || loading} onClick={() => void open(entry)}>
+          {opening === entry.artifact_key ? "Opening…" : "Open result"}
+        </button>
+      </li>
+    ))}</ul>
+    <div className="history-actions">
+      <button className="glass-button" disabled={loading || opening !== null} onClick={() => void loadPage()}>Refresh</button>
+      {nextCursor && <button className="glass-button" disabled={loading || opening !== null} onClick={() => void loadPage(nextCursor)}>Load more</button>}
+    </div>
+  </dialog>;
+}
+
 export function App({ client = api, pollIntervalMs = 1_000, scrapeWaitMs = 16_000 }: { client?: PipelineApi; pollIntervalMs?: number; scrapeWaitMs?: number }) {
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    try {
+      return window.localStorage.getItem("kri-theme") === "light" ? "light" : "dark";
+    } catch { return "dark"; }
+  });
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historicalResult, setHistoricalResult] = useState<HistoricalResult | null>(null);
+  const [resultKey, setResultKey] = useState(() => new URLSearchParams(window.location.search).get("result"));
+  const [resultError, setResultError] = useState<string | null>(null);
+  const [liveMetrics, setLiveMetrics] = useState<RawMetricsSnapshot | null>(null);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [runWorkload, setRunWorkload] = useState<WorkloadSnapshot | null>(null);
+  const [target, setTarget] = useState<WorkloadIdentity | null>(null);
+  const [draftMessage, setDraftMessage] = useState<string | null>(null);
   const [resourcePreset, setResourcePreset] = useState<ResourceSelection>("low"); const [loadPreset, setLoadPreset] = useState<LoadSelection>("moderate");
   const [customResources, setCustomResources] = useState<CustomResources>(() => resourceDefaults(RESOURCE_PRESETS.low.configuration));
   const [customLoad, setCustomLoad] = useState<CustomLoad>(() => loadDefaults(LOAD_PRESETS.moderate.configuration));
@@ -303,6 +480,85 @@ export function App({ client = api, pollIntervalMs = 1_000, scrapeWaitMs = 16_00
   const recommendationPlan = validatedAnalysis && analysisContext && analysis ? mergeRecommendations(analysisContext.configuration, analysis.recommendations) : { configuration: null, changes: [], error: "A current validated analysis is required." };
   const recommendationsApplied = Boolean(analysis && appliedAnalysisId === analysis.analysis_id);
   const applying = applyPhase !== "idle";
+  const liveJobStart = experiment?.lifecycle_state === "running" && stages[3].state === "running"
+    ? experiment.job_start_timestamp : null;
+  const liveDuration = experiment?.load_configuration.duration_seconds ?? 0;
+  useEffect(() => {
+    if (!liveJobStart || !runWorkload) return;
+    const start = Date.parse(liveJobStart);
+    const deadline = start + liveDuration * 1000;
+    if (!Number.isFinite(start) || deadline < Date.now()) return;
+    let active = true;
+    let timer: number | undefined;
+    const podNames = new Set(runWorkload.pods.map((pod) => pod.name));
+
+    async function refresh() {
+      const end = Math.min(Date.now(), deadline);
+      if (end > start) {
+        try {
+          const snapshot = await client.queryMetrics({
+            interval_start: new Date(start).toISOString(),
+            interval_end: new Date(end).toISOString(),
+            step_seconds: 15,
+          });
+          if (!active) return;
+          if (!runWorkload || !workloadIdentityMatches(snapshot.identity, runWorkload.identity)) {
+            setLiveMetrics(null);
+            throw new Error("The live metrics workload identity changed.");
+          }
+          setLiveMetrics({
+            ...snapshot,
+            series: snapshot.series.filter((series) => podNames.has(series.labels.pod)),
+          });
+          setLiveError(null);
+        } catch (caught) {
+          if (active) setLiveError(failureMessage(caught));
+        }
+      }
+      if (active && end < deadline) timer = window.setTimeout(refresh, 3000);
+    }
+    void refresh();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [client, liveJobStart, liveDuration, runWorkload]);
+
+  useEffect(() => {
+    let active = true;
+    void client.getWorkload().then((snapshot) => {
+      if (active) setTarget(snapshot.identity);
+    }).catch(() => {
+      if (active) setTarget(null);
+    });
+    return () => { active = false; };
+  }, [client]);
+
+  useEffect(() => {
+    if (!resultKey || historicalResult) return;
+    let active = true;
+    void reopenResult(client, resultKey).then((result) => {
+      if (active) setHistoricalResult(result);
+    }).catch((caught) => {
+      if (active) setResultError(failureMessage(caught));
+    });
+    return () => { active = false; };
+  }, [client, historicalResult, resultKey]);
+
+  function setResultView(result: HistoricalResult | null, key: string | null) {
+    const url = new URL(window.location.href);
+    if (key) url.searchParams.set("result", key);
+    else url.searchParams.delete("result");
+    url.hash = "";
+    window.history.replaceState(window.history.state, "", url);
+    setResultError(null);
+    setResultKey(key);
+    setHistoricalResult(result);
+  }
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try { window.localStorage.setItem("kri-theme", next); } catch { /* Use the session theme. */ }
+  }
+
   const markStage = (index: number, state: StageState) => setStages((current) => current.map((stage, position) => position === index ? { ...stage, state } : stage));
 
   function selectResources(selection: ResourceSelection) {
@@ -316,7 +572,8 @@ export function App({ client = api, pollIntervalMs = 1_000, scrapeWaitMs = 16_00
   }
 
   async function executeExperiment() {
-    if (invalidConfiguration) return;
+    if (invalidConfiguration || busy || applying || resultKey) return;
+    setLiveMetrics(null); setLiveError(null); setRunWorkload(null); setDraftMessage(null);
     setBusy(true); setError(null); setApplyError(null); setAppliedAnalysisId(null); setAnalysisContext(null); setExperiment(null); setObservation(null); setAnalysis(null); setEvidence(null); setInput(null); setOperation(null); setArtifact(null); setStages(initialStages());
     let activeStage = 0; let ownedExperiment: ExperimentRecord | null = null;
     try {
@@ -325,6 +582,8 @@ export function App({ client = api, pollIntervalMs = 1_000, scrapeWaitMs = 16_00
       markStage(activeStage++, "complete"); markStage(activeStage, "running"); await client.deployWorkload(selectedResources, MUTATION_APPROVAL);
       markStage(activeStage++, "complete"); markStage(activeStage, "running"); const rollout = await awaitRollout(client, selectedResources, pollIntervalMs); const baselineRestarts = new Map(rollout.pods.map((pod) => [pod.uid, pod.restart_count as number]));
       if (baselineRestarts.size !== rollout.pods.length) throw new Error("Workload rollout returned duplicate Pod identities.");
+      setRunWorkload(rollout);
+      setTarget(rollout.identity);
       markStage(activeStage++, "complete"); markStage(activeStage, "running"); const experimentId = freshId("ui-exp"); ownedExperiment = await client.startLoad(selectedResources, selectedLoad, MUTATION_APPROVAL, experimentId); if (ownedExperiment.experiment_id !== experimentId) throw new Error("Load controller returned an unexpected experiment identity."); setExperiment(ownedExperiment); try { ownedExperiment = await awaitExperiment(client, ownedExperiment, pollIntervalMs, setExperiment); } catch (loadError) { if (provesTerminalJob(loadError)) ownedExperiment = null; throw loadError; }
       if (ownedExperiment.lifecycle_state !== "succeeded" || !ownedExperiment.load_summary || ownedExperiment.load_summary.execution_status !== "completed") throw new Error(`Load experiment ended as ${ownedExperiment.lifecycle_state}.`);
       markStage(activeStage++, "complete"); markStage(activeStage, "running"); await wait(scrapeWaitMs); const intervalStart = ownedExperiment.job_start_timestamp ?? ownedExperiment.start_timestamp; const intervalEnd = new Date().toISOString(); const snapshot = await client.createObservation({ interval_start: intervalStart, interval_end: intervalEnd, step_seconds: 15 }, freshId("experiment-observation")); setObservation(snapshot);
@@ -345,10 +604,11 @@ export function App({ client = api, pollIntervalMs = 1_000, scrapeWaitMs = 16_00
   }
 
   async function applyRecommendations() {
-    if (!analysis || !analysisContext || !recommendationPlan.configuration || recommendationPlan.error || !validatedAnalysis || recommendationsApplied || busy || applying) return;
+    if (resultKey || !analysis || !analysisContext || !recommendationPlan.configuration || recommendationPlan.error || !validatedAnalysis || recommendationsApplied || busy || applying) return;
     const confirmation = [`Apply deterministic recommendations from ${analysis.analysis_id}?`, "", ...recommendationPlan.changes.map((item) => `${item.resource.replaceAll("_", " ")}: ${item.current_value} → ${item.recommended_value}`), "", "This will update the current Kubernetes workload and verify its rollout."].join("\n");
     if (!window.confirm(confirmation)) return;
     const target = recommendationPlan.configuration;
+    setDraftMessage(null);
     setApplyPhase("checking"); setApplyError(null);
     try {
       const current = await client.getWorkload();
@@ -368,7 +628,20 @@ export function App({ client = api, pollIntervalMs = 1_000, scrapeWaitMs = 16_00
     } finally { setApplyPhase("idle"); }
   }
 
-  const validationState = artifact?.validation ? artifact.validation.passed ? "PASSED" : "REJECTED" : artifact?.status === "failed" ? "FAILED" : "NOT RUN";
+  function loadRecommendationDraft() {
+    if (!recommendationPlan.configuration || busy || applying || resultKey) return;
+    const draft = resourceDefaults(recommendationPlan.configuration);
+    setCustomResources(draft);
+    setResourcePreset("custom");
+    setDraftMessage("Recommendations loaded into Custom resources for the next trial.");
+  }
+
+  const displayedArtifact = historicalResult?.artifact ?? artifact;
+  const displayedAnalysis = historicalResult?.analysis ?? analysis;
+  const displayedObservation = historicalResult?.observation ?? observation;
+  const displayedEvidence = historicalResult?.evidence ?? evidence;
+  const requested = historicalResult ? null : experiment?.workload_configuration ?? null;
+  const validationState = displayedArtifact?.validation ? displayedArtifact.validation.passed ? "PASSED" : "REJECTED" : displayedArtifact?.status === "failed" ? "FAILED" : "NOT RUN";
   const validationLabel = validationState === "PASSED" ? "VALIDATED" : validationState;
   const applyStatus = applyPhase === "checking" ? "Confirming the current workload identity and analyzed configuration."
     : applyPhase === "updating" ? "Submitting the explicitly approved Kubernetes resource update."
@@ -378,20 +651,138 @@ export function App({ client = api, pollIntervalMs = 1_000, scrapeWaitMs = 16_00
     : applyPhase === "updating" ? "Applying resources…"
       : applyPhase === "rollout" ? "Verifying rollout…"
         : recommendationsApplied ? "Configuration Applied" : "Apply Configuration";
-  return <main><header className="hero"><div><h1 className="title-with-icon"><TitleIcon name="app" />Kubernetes LLM Experiment Playground</h1><p className="lede">Configure Kubernetes resources, run controlled load tests, and analyze results with Qwen3.</p></div></header>
+  const lastLoadSummary = experiment?.load_summary;
+  const displayedEstimate = experiment
+    ? experiment.load_configuration.request_rate * experiment.load_configuration.duration_seconds
+    : estimatedRequests;
+  const activeStage = stages.find((stage) => stage.state === "running");
+  const completedStages = stages.filter((stage) => stage.state === "complete").length;
+  return <main data-theme={theme}>
+    <div className="ambient-backdrop" aria-hidden="true" />
+    <header className="hero">
+      <div className="hero-brand">
+        <span className="app-mark"><TitleIcon name="app" /></span>
+        <div>
+          <h1>Kubernetes LLM Experiment Playground</h1>
+          <p className="lede">Configure Kubernetes resources, run controlled load tests, and analyze results with Qwen3.</p>
+        </div>
+      </div>
+      <div className="header-controls">
+        <button className="glass-button" onClick={() => setHistoryOpen(true)}>
+          <TitleIcon name="history" />History
+        </button>
+        <button className="glass-button" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+          <TitleIcon name={theme === "dark" ? "sun" : "moon"} />{theme === "dark" ? "Light mode" : "Dark mode"}
+        </button>
+      </div>
+    </header>
+    {resultKey && !historicalResult && <div className="history-banner panel">
+      <p role={resultError ? "alert" : "status"}>{resultError ?? "Opening saved result…"}</p>
+      <button className="glass-button" onClick={() => setResultView(null, null)}>Return to workspace</button>
+    </div>}
+    {historicalResult && <div className="history-banner panel" role="status">
+      <div><strong>Viewing saved result</strong><small>{historicalResult.artifact.run_id} · {historicalResult.artifact.requested_at}</small></div>
+      <button className="glass-button" onClick={() => setResultView(null, null)}>Return to workspace</button>
+    </div>}
     <div className="dashboard-grid">
-      <div className="dashboard-column experiments-column">
-        <header className="column-heading"><PanelTitle icon="experiments">Experiments</PanelTitle></header>
-        <section className="panel dashboard-panel selector-panel" aria-labelledby="resources-heading"><div className="panel-heading"><PanelTitle icon="resources" id="resources-heading">Application Resources</PanelTitle></div><PresetSelector name="resources" value={resourcePreset} options={RESOURCE_OPTIONS} onChange={selectResources} /><div className="parameter-panel">{resourcePreset === "custom" ? <div className="parameter-grid editable"><NumericField label="CPU Request" value={customResources.cpuRequest} unit="millicores" error={resourceErrors.cpuRequest} onChange={(value) => setCustomResources((current) => ({ ...current, cpuRequest: value }))} /><NumericField label="CPU Limit" value={customResources.cpuLimit} unit="millicores" error={resourceErrors.cpuLimit} onChange={(value) => setCustomResources((current) => ({ ...current, cpuLimit: value }))} /><NumericField label="Memory Request" value={customResources.memoryRequest} unit="MiB" error={resourceErrors.memoryRequest} onChange={(value) => setCustomResources((current) => ({ ...current, memoryRequest: value }))} /><NumericField label="Memory Limit" value={customResources.memoryLimit} unit="MiB" error={resourceErrors.memoryLimit} onChange={(value) => setCustomResources((current) => ({ ...current, memoryLimit: value }))} /><NumericField label="Replicas" value={customResources.replicas} unit="pods" error={resourceErrors.replicas} onChange={(value) => setCustomResources((current) => ({ ...current, replicas: value }))} /></div> : <ResourceValues configuration={selectedResources} />}</div></section>
-        <section className="panel dashboard-panel selector-panel" aria-labelledby="load-heading"><div className="panel-heading"><PanelTitle icon="load" id="load-heading">Load Experiment</PanelTitle><span className={`status-pill ${experiment?.lifecycle_state ?? "idle"}`}>{experiment?.lifecycle_state ?? "not started"}</span></div><PresetSelector name="load" value={loadPreset} options={LOAD_OPTIONS} onChange={selectLoad} /><div className="parameter-panel">{loadPreset === "custom" ? <div className="parameter-grid editable load-parameters"><NumericField label="Request Rate" value={customLoad.requestRate} unit="requests/second" error={loadErrors.requestRate} integer={false} onChange={(value) => setCustomLoad((current) => ({ ...current, requestRate: value }))} /><NumericField label="Concurrency" value={customLoad.concurrency} unit="workers" error={loadErrors.concurrency} onChange={(value) => setCustomLoad((current) => ({ ...current, concurrency: value }))} /><NumericField label="Duration" value={customLoad.durationSeconds} unit="seconds" error={loadErrors.durationSeconds} onChange={(value) => setCustomLoad((current) => ({ ...current, durationSeconds: value }))} /></div> : <LoadValues configuration={selectedLoad} />}</div><div className="run-summary" aria-label="Load run summary"><span className="summary-metric estimate"><small>Estimated</small><strong>{estimatedRequests}</strong> scheduled</span>{experiment?.load_summary ? <><span className="summary-divider" aria-hidden="true" /><span className="summary-metric measured"><small>Actual</small><strong>{experiment.load_summary.requests_completed}</strong> completed</span><span className="summary-metric measured"><strong>{experiment.load_summary.requests_succeeded}</strong> succeeded</span><span className="summary-metric measured"><strong>{experiment.load_summary.request_failures}</strong> failed</span><span className="summary-metric measured"><strong>{experiment.load_summary.request_timeouts}</strong> timed out</span></> : experiment ? <><span className="summary-divider" aria-hidden="true" /><span className="summary-progress">Actual counts pending · {experiment.lifecycle_state}</span></> : null}</div><div className="experiment-action"><button className="run-button" onClick={executeExperiment} disabled={busy || invalidConfiguration}>{busy ? "Experiment pipeline running…" : "Start Experiment & Analysis"}</button></div></section>
-        <section className="panel dashboard-panel graphs-panel" aria-labelledby="graphs-heading"><div className="panel-heading"><PanelTitle icon="graphs" id="graphs-heading">Graphs</PanelTitle></div><MetricsCharts observation={observation} requested={experiment?.workload_configuration ?? null} /></section>
+      <div className="workspace">
+        {!historicalResult && <section className="panel experiments-panel" aria-labelledby="experiments-heading">
+          <div className="panel-heading"><PanelTitle icon="experiments" id="experiments-heading">Experiments</PanelTitle>
+            <span className="workload-label">{target ? `${target.cluster} · ${target.namespace}/${target.deployment_name}` : "Target identity unavailable"}</span>
+          </div>
+          <fieldset className="experiment-settings" aria-label="Experiment configuration" disabled={busy || applying}>
+            <section className="selector-panel" aria-labelledby="resources-heading"><div className="panel-heading"><PanelTitle icon="resources" id="resources-heading" as="h3">Application Resources</PanelTitle></div><PresetSelector name="resources" value={resourcePreset} options={RESOURCE_OPTIONS} onChange={selectResources} /><div className="parameter-panel">{resourcePreset === "custom" ? <div className="parameter-grid editable"><NumericField label="CPU Request" value={customResources.cpuRequest} unit="m" error={resourceErrors.cpuRequest} onChange={(value) => setCustomResources((current) => ({ ...current, cpuRequest: value }))} /><NumericField label="CPU Limit" value={customResources.cpuLimit} unit="m" error={resourceErrors.cpuLimit} onChange={(value) => setCustomResources((current) => ({ ...current, cpuLimit: value }))} /><NumericField label="Memory Request" value={customResources.memoryRequest} unit="MiB" error={resourceErrors.memoryRequest} onChange={(value) => setCustomResources((current) => ({ ...current, memoryRequest: value }))} /><NumericField label="Memory Limit" value={customResources.memoryLimit} unit="MiB" error={resourceErrors.memoryLimit} onChange={(value) => setCustomResources((current) => ({ ...current, memoryLimit: value }))} /><NumericField label="Replicas" value={customResources.replicas} unit="pods" error={resourceErrors.replicas} onChange={(value) => setCustomResources((current) => ({ ...current, replicas: value }))} /></div> : <ResourceValues configuration={selectedResources} />}</div></section>
+            <section className="selector-panel" aria-labelledby="load-heading"><div className="panel-heading"><PanelTitle icon="load" id="load-heading" as="h3">Load Experiment</PanelTitle><span className={`status-pill ${experiment?.lifecycle_state ?? "idle"}`}>{experiment?.lifecycle_state ?? "not started"}</span></div><PresetSelector name="load" value={loadPreset} options={LOAD_OPTIONS} onChange={selectLoad} /><div className="parameter-panel">{loadPreset === "custom" ? <div className="parameter-grid editable load-parameters"><NumericField label="Request Rate" value={customLoad.requestRate} unit="req/s" error={loadErrors.requestRate} integer={false} onChange={(value) => setCustomLoad((current) => ({ ...current, requestRate: value }))} /><NumericField label="Concurrency" value={customLoad.concurrency} unit="workers" error={loadErrors.concurrency} onChange={(value) => setCustomLoad((current) => ({ ...current, concurrency: value }))} /><NumericField label="Duration" value={customLoad.durationSeconds} unit="seconds" error={loadErrors.durationSeconds} onChange={(value) => setCustomLoad((current) => ({ ...current, durationSeconds: value }))} /></div> : <LoadValues configuration={selectedLoad} />}</div><span className="load-mode">Traffic mode <strong>{selectedLoad.workload_mode}</strong></span></section>
+          </fieldset>
+          <div className="run-summary" aria-label="Load run summary">
+            <strong>Load requests</strong>
+            <span className="summary-metric"><small>Estimated</small><strong>{invalidConfiguration && !experiment ? "—" : displayedEstimate}</strong> scheduled</span>
+            {lastLoadSummary ? <>
+              <span className="summary-metric"><small>Actual</small><strong>{lastLoadSummary.requests_completed}</strong> completed</span>
+              <span className="summary-metric"><strong>{lastLoadSummary.requests_succeeded}</strong> succeeded</span>
+              <span className="summary-metric"><strong>{lastLoadSummary.request_failures}</strong> failed</span>
+              <span className="summary-metric"><strong>{lastLoadSummary.request_timeouts}</strong> timed out</span>
+            </> : experiment && <span className="summary-progress">Actual counts pending · {experiment.lifecycle_state}</span>}
+          </div>
+          <div className="experiment-action">
+            {busy ? stages[3].state === "running"
+              ? <RunCountdown experiment={experiment} />
+              : <p className="run-progress" role="status">{activeStage?.label ?? "Preparing experiment…"}<span>{completedStages} / {stages.length} steps complete</span></p>
+              : <>
+                <button className="glass-button run-button" onClick={executeExperiment} disabled={invalidConfiguration || applying || Boolean(resultKey)}>
+                  <TitleIcon name="play" />Execute Experiment
+                </button>
+                <div className="execute-context"><strong>Start a bounded load experiment</strong><small>Authorizes the displayed resources and one bounded load run on the configured workload.</small></div>
+              </>}
+          </div>
+          {error && <div className="error-banner" role="alert">{error}</div>}
+        </section>}
+        <section className="panel answer-panel" id="result" aria-labelledby="answer-heading">
+          <div className="panel-heading">
+            <PanelTitle icon="answer" id="answer-heading">LLM Answer + Evidence</PanelTitle>
+            <div className="answer-metadata">
+              {displayedArtifact && <span>{displayedArtifact.model_name}</span>}
+              <span className={`validation ${validationState.toLowerCase().replace(" ", "-")}`}>{validationLabel}</span>
+            </div>
+          </div>
+          <div className="answer-grid">
+            <div className="answer-main">
+              <LLMAnswer analysis={displayedAnalysis} artifact={displayedArtifact} evidence={displayedEvidence} />
+            </div>
+            <div className="evidence-rail">
+            {displayedEvidence ? <EvidenceSources evidence={displayedEvidence} observation={displayedObservation} analysis={displayedAnalysis} requested={requested} />
+              : <section className="evidence-panel" aria-labelledby="evidence-heading">
+                <div className="panel-heading"><PanelTitle as="h3" icon="evidence" id="evidence-heading">Evidence &amp; Sources</PanelTitle></div>
+                <p className="empty">Observed metrics and retrieved knowledge appear here as the pipeline completes.</p>
+              </section>}
+              {!historicalResult && <div className="apply-action">
+                {draftMessage && <p className="apply-success" role="status">{draftMessage}</p>}
+                <button className="glass-button apply-button" onClick={loadRecommendationDraft}
+                  disabled={busy || applying || recommendationsApplied || Boolean(resultKey) || !recommendationPlan.configuration}>
+                  <TitleIcon name="resources" />Apply Recommendations
+                </button>
+                <small>Loads values into Custom for the next trial.</small>
+                {(recommendationPlan.configuration || applying || recommendationsApplied) && <div className="workload-apply">
+                  {applyError && <p className="error-banner" role="alert">{applyError}</p>}
+                  {applyStatus && <p className="muted" role="status">{applyStatus}</p>}
+                  {recommendationsApplied && <p className="apply-success" role="status">Configuration applied and rollout verified.</p>}
+                  <button className="glass-button" onClick={applyRecommendations}
+                    disabled={busy || applying || recommendationsApplied || Boolean(resultKey) || Boolean(recommendationPlan.error)}>{applyLabel}</button>
+                  {!recommendationsApplied && <small>Updates the Kubernetes workload immediately after confirmation.</small>}
+                </div>}
+              </div>}
+            </div>
+          </div>
+        </section>
+        <section className="panel graphs-panel" aria-labelledby="graphs-heading">
+          <div className="panel-heading"><PanelTitle icon="graphs" id="graphs-heading">Graphs</PanelTitle></div>
+          <MetricsCharts observation={displayedObservation} requested={requested} analysis={displayedAnalysis} liveDurationSeconds={liveDuration}
+            live={historicalResult ? null : liveMetrics} workload={runWorkload}
+            livePending={!historicalResult && busy && stages[3].state === "running"} liveError={historicalResult || displayedObservation ? null : liveError} />
+        </section>
       </div>
-      <div className="dashboard-column analysis-column">
-        <header className="column-heading"><PanelTitle icon="analysis">Analysis</PanelTitle></header>
-        <section className="panel dashboard-panel pipeline-panel" aria-labelledby="pipeline-heading"><div className="panel-heading"><PanelTitle icon="pipeline" id="pipeline-heading">Pipeline Board</PanelTitle></div><div className="pipeline-timeline" aria-label="Pipeline progress">{stages.map((stage, index) => <div className={`timeline-stage ${stage.state}`} key={stage.label}><span className="timeline-node">{index + 1}</span><span className="timeline-branch" aria-hidden="true" /><div className="timeline-card"><StageIcon index={index} /><span className="timeline-label">{stage.label}</span><strong className="timeline-status">{stage.state}</strong></div></div>)}</div>{error && <div className="error-banner" role="alert">{error}</div>}</section>
-        <section className="panel dashboard-panel answer-panel" aria-labelledby="answer-heading"><div className="panel-heading"><PanelTitle icon="answer" id="answer-heading">LLM Answer</PanelTitle><span className={`validation ${validationState.toLowerCase().replace(" ", "-")}`}>{validationLabel}</span></div><LLMAnswer analysis={analysis} artifact={artifact} /><div className="apply-action">{applyError && <p className="apply-error" role="alert">{applyError}</p>}{applyStatus && <p className="apply-progress" role="status">{applyStatus}</p>}{recommendationsApplied && <p className="apply-success" role="status">Configuration applied and rollout verified.</p>}<button className="apply-button" onClick={applyRecommendations} disabled={busy || applying || recommendationsApplied || Boolean(recommendationPlan.error)}>{applyLabel}</button></div></section>
-        {evidence ? <EvidenceSources evidence={evidence} observation={observation} analysis={analysis} requested={experiment?.workload_configuration ?? null} /> : <section className="panel dashboard-panel evidence-panel" aria-labelledby="evidence-heading"><div className="panel-heading"><PanelTitle icon="evidence" id="evidence-heading">Evidence &amp; Sources</PanelTitle><span className="count">0 retrieved</span></div><p className="empty">Run an experiment to retrieve observed facts and grounded knowledge.</p></section>}
-      </div>
+      <aside className="panel pipeline-panel" aria-labelledby="pipeline-heading">
+        <div className="panel-heading"><PanelTitle icon="pipeline" id="pipeline-heading">Pipeline</PanelTitle><span className="count">10 steps</span></div>
+        {historicalResult && <p className="muted">Saved results are opened from immutable artifacts. This board shows the current session.</p>}
+        <ol className="pipeline-timeline" aria-label="Pipeline progress">
+          {stages.map((stage) => <li className={`timeline-stage ${stage.state}`} key={stage.label}
+            aria-current={stage.state === "running" ? "step" : undefined}>
+            <span className="timeline-node" aria-hidden="true"><i /></span>
+            <div className="timeline-card">
+              <span className="timeline-label">{stage.label}</span>
+              <span className="timeline-status sr-only">{stage.state}</span>
+            </div>
+          </li>)}
+        </ol>
+        <div className="pipeline-legend">
+          {[["complete", "Completed"], ["running", "Running"], ["waiting", "Waiting"], ["failed", "Failed"]].map(([state, label]) => (
+            <span className={state} key={state}><i aria-hidden="true" />{label}</span>
+          ))}
+        </div>
+        {operation && !historicalResult && <p className="operation-progress muted">{operation.progress.message}</p>}
+      </aside>
     </div>
+    {historyOpen && <RunHistory client={client} onClose={() => setHistoryOpen(false)}
+      onResult={(result, key) => { setResultView(result, key); setHistoryOpen(false); }} />}
   </main>;
 }

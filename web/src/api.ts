@@ -75,7 +75,7 @@ export interface PipelineApi {
   listOperations(): Promise<OperationPage>;
   getOperation(operationId: string): Promise<BackendOperation>;
   cancelOperation(operationId: string): Promise<BackendOperation>;
-  listArtifacts(artifactType?: string): Promise<ArtifactPage>;
+  listArtifacts(artifactType?: string, cursor?: string): Promise<ArtifactPage>;
   inspectArtifact(artifactKey: string): Promise<ArtifactInspection>;
   getLineage(): Promise<LineageGraph>;
   traverseLineage(artifactKey: string, direction: "ancestors" | "descendants"): Promise<LineageTraversal>;
@@ -233,9 +233,10 @@ export const api: PipelineApi = {
   listOperations: () => request("List durable operations", "/api/v1/operations?page_size=50"),
   getOperation: (operationId) => request("Recover durable operation", `/api/v1/operations/${encodeURIComponent(operationId)}`),
   cancelOperation: (operationId) => request("Cancel durable operation", `/api/v1/operations/${encodeURIComponent(operationId)}/cancel`, { method: "POST" }),
-  listArtifacts: (artifactType) => {
+  listArtifacts: (artifactType, cursor) => {
     const query = new URLSearchParams({ page_size: "50" });
     if (artifactType) query.set("artifact_type", artifactType);
+    if (cursor) query.set("cursor", cursor);
     return request("List artifacts", `/api/v1/artifacts?${query}`);
   },
   inspectArtifact: (artifactKey) => request("Inspect artifact", `/api/v1/artifacts/content?artifact_key=${encodeURIComponent(artifactKey)}`),

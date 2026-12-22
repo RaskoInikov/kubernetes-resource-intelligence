@@ -85,32 +85,37 @@ M12–M17 completed all backend, ML, retrieval, validation, controlled
 experimentation, lineage, API, and reliability work. Their acceptance evidence
 is recorded in `docs/PROGRESS.md`.
 
-M18 replaced the disposable testing interface with a production-oriented React
-experience over the accepted backend contracts and passed real-browser
-acceptance. The current single-page Kubernetes LLM Experiment Playground uses
-an aligned two-column Experiments and Analysis dashboard with paired resource/
-pipeline, load/answer, and graphs/evidence rows. It offers independent, bounded
-resource and load presets plus inline Custom values validated against the
-backend contracts. Pressing the single Start Experiment & Analysis button explicitly authorizes
-the selected Deployment change and one bounded disposable load Job before the
-UI sends the existing mutation-approval header. An authorized run verifies
-rollout and restart stability, records the load result, collects a fresh
-observation, runs deterministic analysis and Qdrant retrieval, builds the
-validated input, invokes durable local Qwen3 inference, and independently
-validates its output. A separately confirmed Apply Configuration action merges
-only deterministic analyzer recommendations into the analyzed workload,
-rejects stale identity or configuration, and synchronizes the UI only after a
-verified rollout; generated prose cannot supply mutation values.
-Generated prose, retrieved guidance, and immutable
-identities are shown as distinct data, while complete measurements and
-deterministic analysis remain in the inspectable artifacts. The LLM Answer adds compact scenario badges sourced
-only from deterministic condition codes and shows root-cause text only when an
-accepted Qwen3 artifact contains an explanation bound to a detected condition.
-It shows a recommendation only when the accepted artifact exactly matches a
-deterministic recommendation identity, resource, and current/recommended values;
-the displayed quantities always come from the Python analysis.
-Retrieved Qdrant guidance remains in the separate Evidence & Sources view;
-relevance scores are ranking signals rather than confidence or proof.
+M18 replaced the disposable testing interface with a React workspace over
+the accepted backend contracts. The desktop redesign places Experiment
+settings, LLM Answer + Evidence, and Graphs in the main column and keeps a
+ten-step Pipeline rail alongside them. Light and dark themes use the same
+layout and honor reduced-motion preferences.
+
+Application Resources and Load Experiment have independent presets and
+validated Custom values. **Execute Experiment** authorizes the displayed
+settings and one bounded disposable load Job using the existing approval
+header. The UI verifies the rollout and restart stability, counts down from
+the observed Job start, and updates a Prometheus preview during the bounded
+load interval. The completed run displays actual request counts and graphs
+from the immutable observation. Additional request-rate and mean-latency
+measurements are available under **HTTP telemetry**.
+
+The pipeline runs deterministic analysis, retrieves Qdrant evidence, builds
+validated input, and independently validates durable Qwen3 inference.
+Scenario badges and recommendation quantities come from the deterministic
+analyzer. Accepted model explanations link to the corresponding Prometheus
+charts and exact Qdrant chunks when those sources are available.
+**Apply Recommendations** loads compatible values into editable Custom
+settings for the next trial. **Apply Configuration** separately confirms a
+Kubernetes update, checks that the analyzed workload is current, and
+synchronizes the settings after a verified rollout.
+
+**History** reopens saved inference results with their original observation,
+analysis, and retrieved evidence through verified artifact lineage.
+Saved results can be shared within the same artifact catalog. Opening a
+result leaves the current draft and pipeline available in the workspace.
+Recorded Prometheus measurements, deterministic findings, model text,
+Qdrant relevance scores, and Job outcomes retain their separate provenance.
 
 ## Final Scope Boundary
 

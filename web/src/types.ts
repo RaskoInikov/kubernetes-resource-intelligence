@@ -382,6 +382,8 @@ export interface ArtifactEntry extends JsonObject {
   status: string | null;
   validation_status: "valid" | "invalid" | "unsupported";
   content_sha256: string;
+  payload_sha256?: string | null;
+  source_sha256?: string | null;
   validation_error: string | null;
 }
 
@@ -399,7 +401,7 @@ export interface LineageGraph extends JsonObject {
   catalog_id: string;
   source_scan_sha256: string;
   node_keys: string[];
-  edges: Array<{ child_key: string; parent_key: string | null; relationship: string; validation_status: string }>;
+  edges: Array<{ child_key: string; parent_key: string | null; relationship: string; validation_status: string; digest_kind: "content" | "payload" | "source"; expected_sha256: string }>;
   issues: Array<{ code: string; message: string; artifact_key: string | null; related_artifact_key: string | null }>;
   valid: boolean;
 }

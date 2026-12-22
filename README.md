@@ -1,227 +1,178 @@
 # Kubernetes Resource Intelligence
 
-Kubernetes Resource Intelligence (KRI) is an evidence-first toolkit for
-investigating workload resource pressure and evaluating resource recommendations.
-It preserves raw Kubernetes and Prometheus observations, performs deterministic
-analysis, retrieves relevant operational knowledge, and uses a local LLM only to
-explain already-derived findings.
+Kubernetes Resource Intelligence (KRI) helps operators investigate CPU throttling
+and memory pressure in Kubernetes workloads. Run a bounded load test or reopen a
+saved incident, then trace each finding to the Prometheus measurements and
+runbook excerpts behind it.
 
-The project is designed around a strict trust boundary: generated prose cannot
-invent measurements, change a recommendation, or mutate a cluster. Kubernetes
-changes remain explicit operator actions, and controlled experiments require a
-reviewed plan and separate approval.
+**Python calculates resource changes. Local Qwen3 explains the findings.
+The operator decides what to apply.**
 
-## Architecture
+[Review an incident](#review-an-incident) · [Run locally](#run-locally) · [How it works](#how-it-works) · [Evaluation](#evaluation) · [Documentation](#documentation)
 
-```mermaid
-flowchart LR
-    K8s[Kubernetes API] --> Collect[Read-only collectors]
-    Prom[Prometheus] --> Collect
-    Collect --> Obs[Immutable observations]
-    Obs --> Analyze[Deterministic analyzer]
-    Analyze --> Findings[Findings and recommendations]
+## Review an incident
 
-    Docs[Canonical Markdown knowledge] --> Index[Derived Qdrant index]
-    Index --> RAG[Evidence retrieval]
-    Findings --> RAG
-    RAG --> Input[Validated LLM input]
-    Input --> LLM[Local Qwen3 via Ollama]
-    LLM --> Validate[Independent output validator]
+Open **History** to inspect a saved result without starting another load test.
+In this example, one Pod experienced throttling in **51.7% of CPU scheduling periods**.
+The analyzer recommends raising the CPU limit from **100m to 130m**. Missing
+HTTP metrics leave the effect on request latency unresolved.
 
-    Findings --> Eval[Controlled recommendation evaluation]
-    Eval --> Report[Digest-bound effectiveness report]
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/kri-desktop-dark.png">
+  <img src="docs/screenshots/kri-desktop-light.png" alt="KRI desktop showing a completed experiment, CPU throttling evidence, a proposed CPU limit of 130m, and per-Pod charts" width="100%">
+</picture>
 
-    API[FastAPI] --> Collect
-    API --> Analyze
-    API --> RAG
-    API --> Input
-    UI[React client] --> API
+*Desktop workspace captured during offline browser replay. Open the full-size
+[light screenshot](docs/screenshots/kri-desktop-light.png) or
+[dark screenshot](docs/screenshots/kri-desktop-dark.png).*
+
+| Question | Where to look |
+| --- | --- |
+| Which Pods were affected? | **Observed Evidence** shows the Pod and measured value. **Observation details** includes the time window and workload configuration. |
+| What supports the explanation? | Follow a **Prometheus chart** or **Qdrant citation** link under **Root Cause** to inspect the series or read the cited passage. |
+| What changed during the run? | **Graphs** compares per-Pod CPU usage, throttling and memory against reference levels. Expand **HTTP telemetry** for request rate and mean latency when available. |
+| Can a teammate review this incident? | Open the result in **History** and share its URL with someone who has access to the same artifact catalog. |
+
+## Run locally
+
+### Check the frontend without a cluster
+
+Use Node.js 22, npm and GNU Make. From the repository root, install the locked
+dependencies and run TypeScript, Vitest and the production build.
+
+```bash
+npm --prefix web ci
+make frontend
 ```
 
-The implemented pipeline keeps five concerns separate:
+To explore the layout and edit presets, run `make dev-web` and open
+[localhost:5173](http://127.0.0.1:5173). History and experiments require the
+API. The screenshots use recorded responses that the development server
+does not load automatically.
 
-- deterministic Python computes statistics, conditions, and bounded resource
-  recommendations from replay-validated observations;
-- RAG retrieves traceable Kubernetes references, runbooks, and incident evidence
-  from a rebuildable Qdrant index;
-- local Qwen3 inference explains a validated, digest-bound input package;
-- an independent validator rejects unsupported numbers, citations,
-  recommendations, or missing uncertainty instead of repairing output; and
-- a read-only evaluator compares approved baseline/candidate experiments without
-  applying recommendations itself.
+### Set up the Python backend
 
-## Capabilities and safety decisions
-
-- Collects workload identity, configuration, readiness, restarts, events, CPU,
-  throttling, memory, throughput, errors, and latency without replacing missing
-  observations with zero.
-- Stores immutable, versioned JSON artifacts with source timestamps, provenance,
-  and canonical digests.
-- Produces increase-only CPU or memory recommendations that are rounded, capped,
-  evidence-linked, and marked as requiring approval.
-- Keeps canonical knowledge in reviewed Markdown; embeddings and Qdrant state are
-  derived and reproducible.
-- Supports explicit RAG-on/RAG-off local inference and deterministic evaluation of
-  output quality.
-- Evaluates recommendation effectiveness using repeated trials, declared
-  objectives, regression guardrails, confounders, and separate rollback/cleanup
-  status.
-- Restricts normal Kubernetes collection to read-only operations. No LLM output
-  is applied to a cluster.
-
-## Technology
-
-- Python 3.12, Pydantic, FastAPI, pytest, Ruff, and mypy
-- Kubernetes and `kubectl`
-- Prometheus and cAdvisor metrics
-- Qdrant with FastEmbed and `sentence-transformers/all-MiniLM-L6-v2`
-- Ollama with a digest-pinned local Qwen3 model
-- React, TypeScript, Vite, and Vitest
-- Versioned JSON and Markdown artifacts
-
-## Local setup
-
-Offline development does not require Kubernetes, Prometheus, Qdrant, Ollama, or
-model downloads. External boundaries are replaced with fakes in the test suite.
-
-Requirements: Python 3.12+, Node.js 20+, npm, and `make`.
+Use Python 3.12 or later. The offline checks use test doubles for external
+services and require no Kubernetes cluster or model downloads.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-npm --prefix web ci
 make verify
 ```
 
-`make verify` runs formatting checks, linting, strict type checking, Python tests
-with 100% statement and branch coverage, frontend type checking, Vitest, and a
-production frontend build.
+`make verify` runs Ruff, mypy, pytest with coverage, and the frontend checks.
+See [verification status](docs/PROGRESS.md) for known failures in the latest run.
 
-For local service-backed development, copy `.env.example` to the ignored `.env`
-file and adjust it for your environment. Commands that build images, synchronize
-Qdrant, start load, or alter Kubernetes resources are intentionally outside the
-offline verification path and require operator review. See the architecture and
-milestone procedures linked below before using them.
+### Start the integrated workspace
 
-To launch the interactive demo with the existing kind cluster, retained Qdrant
-container, local Ollama model, and admitted FastEmbed cache:
+The local launcher expects a prepared environment. Stop any standalone Vite
+server first so the launcher can use port 5173.
+
+| Dependency | Expected local setup |
+| --- | --- |
+| Kubernetes | Docker, kind, `kubectl`, context `kind-kube-optimizer`, namespace `payments`, and disposable workload image `kri-workload:m18-summary-20261130` |
+| Prometheus | Service `prometheus` in namespace `kic-monitoring`, with cAdvisor metrics |
+| Qdrant | Existing container `kic-m6-qdrant` with 26 points and 384-dimensional vectors in `kubernetes_knowledge` |
+| Local models | Ollama with the configured Qwen3 model and a prepared FastEmbed cache for `sentence-transformers/all-MiniLM-L6-v2` |
+
+Create the local configuration once. Review the Kubernetes target, workload
+image and model settings in `.env` before starting the services.
 
 ```bash
-cp .env.example .env  # once; keep local values uncommitted
+cp -n .env.example .env
 make dev-up
-# open http://127.0.0.1:5173
 ```
 
-`make dev-up` starts one loopback port-forward from
-`kic-monitoring/service/prometheus` to port 9090, starts the retained
-`kic-m6-qdrant` container only when it is stopped, validates its existing
-26-point/384-dimensional `kubernetes_knowledge` collection, verifies Ollama and
-the offline FastEmbed cache, and launches the existing `make dev-api` and
-`make dev-web` commands. Logs and owned process identities live under
-`.kri-state/dev`. It never synchronizes Qdrant or changes Kubernetes resources.
-The development configuration pins the accepted
-`kri-workload:m18-summary-20261130` image because older `kri-workload:local`
-caches do not provide the load execution summary required for strict Job
-reconciliation.
-The single-page Kubernetes LLM Experiment Playground uses an aligned two-column
-Experiments and Analysis dashboard. It provides independent Low, Medium, High,
-and validated Custom resource and load controls. The compact parameter panels
-show the exact selected values; entering Custom copies the immediately preceding
-preset and preserves edits while Custom remains selected.
-Pressing Start Experiment & Analysis is the explicit operator action
-authorizing the selected Deployment resource
-change and one bounded disposable load Job. The workflow then verifies rollout readiness and restart stability,
-records actual load outcomes, collects the experiment interval, runs
-deterministic analysis and Qdrant retrieval, and creates unique input,
-operation, and inference identities. Generation stops if verified evidence is
-absent; retained text and ungrounded fallbacks are never substituted. The
-LLM Answer action can apply the current deterministic Python recommendations
-only after showing exact changes for operator confirmation, rechecking workload
-identity and configuration, and verifying the resulting rollout. LLM prose is
-never used as a source of resource quantities. The
-validated schema 1.1 workload explanation is the main answer, while actual
-metrics, monitoring limitations, and retrieved sources remain separate.
+Open [localhost:5173](http://127.0.0.1:5173). The launcher forwards Prometheus
+to port 9090, starts the existing Qdrant container if needed, checks dependencies
+and launches FastAPI and Vite. Logs live in `.kri-state/dev`. Knowledge indexing
+is a separate write operation through `make sync-knowledge`.
 
-```bash
-make dev-down
+Use `make dev-down` to stop the processes owned by the session. It stops
+Qdrant only if the session started it and preserves the collection.
+
+### Run a bounded experiment
+
+Select **Low**, **Medium**, **High** or **Custom** independently for resources
+and load. Custom starts from the previous preset. Check the target, CPU and
+memory requests and limits, replicas, traffic mode, rate, concurrency and duration.
+
+| Action | Effect |
+| --- | --- |
+| **Execute Experiment** | Immediately authorizes the displayed Deployment settings and one bounded load Job. Follow the countdown, live charts and ten pipeline stages. |
+| **Apply Recommendations** | Loads the analyzer's values into editable Custom settings for the next trial. |
+| **Apply Configuration** | Asks for confirmation, checks the current workload identity and configuration, applies the deterministic changes and verifies the rollout. |
+
+Use a disposable workload for experiments. Opening a saved result is read-only.
+
+## How it works
+
+The React and TypeScript workspace calls FastAPI. The backend preserves
+timestamped observations, findings, retrieved evidence and inference results
+as separate, versioned JSON artifacts linked by identifiers and digests.
+
+```mermaid
+flowchart TD
+    K[Kubernetes workload state] --> O[Immutable observation]
+    P[Prometheus samples] --> O
+    O --> A[Python analysis and resource recommendations]
+    A --> R[Retrieve relevant evidence]
+    D[Reviewed Markdown runbooks] --> Q[Qdrant index]
+    Q --> R
+    R --> I[Validated input package]
+    I --> L[Local Qwen3 via Ollama]
+    L --> V[Independent output validation]
+    V --> U[Answer and linked evidence]
+    A --> U
 ```
 
-`make dev-down` stops only processes owned by the matching development session.
-It stops Qdrant only if that session started the container and never removes its
-volume or collection. Playground mutations remain confined to the existing
-`kri-workload` Deployment and one uniquely named disposable load Job, require
-explicit review and confirmation, and never apply an LLM recommendation.
-`make sync-knowledge` remains a separate write operation. The accepted M17/M18
-records are evidence, not reusable bootstrap scripts.
+- **Measurements** retain missing data and counter resets as gaps. The
+  analyzer calculates statistics and proposes bounded increases to CPU or memory.
+- **Retrieval** links findings to reviewed [knowledge sources](knowledge/).
+  Qdrant scores describe relevance. Generation stops if verified evidence is missing.
+- **Validation** checks numerical claims, citations, recommendations and
+  uncertainty against the input package. Deterministic findings remain available
+  when inference fails or the validator rejects the explanation.
 
-The M18 production build is emitted by `npm --prefix web run build` into
-`web/dist`. Serve those files behind the same-origin reverse proxy as FastAPI.
-`web/dist/config.js` may set `window.__KRI_CONFIG__.apiBaseUrl` at deployment
-time; leave it empty for the recommended same-origin layout. The supplied
-`web/public/_headers` defines the required CSP, clickjacking, MIME, referrer,
-permissions, hashed-asset caching, and no-cache runtime-configuration policy.
-TLS and user authentication/authorization belong at the reverse proxy; never
-expose Kubernetes, Prometheus, Qdrant, or Ollama to the browser.
+<details>
+<summary>Deployment and access controls</summary>
 
-## Evaluation and status
+Build with `npm --prefix web run build` and serve `web/dist` alongside FastAPI
+behind a same-origin reverse proxy. Configure TLS, authentication and
+authorization at the proxy. Keep Kubernetes, Prometheus, Qdrant and Ollama
+accessible only to the backend.
 
-M17 backend acceptance passed on 2026-11-29 with all mandatory real-service,
-durable-recovery, compatibility, and cleanup checks satisfied. M18 provides
-the accepted backend and browser baseline. The current React playground reuses
-its frozen workload, experiment, observation, analysis, retrieval, LLM-input,
-durable inference, and validation APIs and displays immutable run identities
-directly.
-Final real-browser acceptance passed on 2026-12-01 with the corrected immutable
-workload image. It verified the complete bounded load, metrics, observation,
-analysis, RAG, LLM-input, durable-operation, artifact, and lineage workflow;
-preserved the application Deployment and Service; observed no Pod restart
-increase; and completed ownership-bound cleanup. The earlier fail-closed run
-and its missing-summary evidence remain retained unchanged.
+The [runtime configuration](web/public/config.js) defaults to same-origin API
+requests. The [header policy](web/public/_headers) covers content security,
+framing, MIME handling, referrers, permissions and asset caching.
 
-The accepted M17 report is
-`m17-real-service-acceptance-20261129-v7` (canonical SHA-256
-`0679776c5252ce906c9897c46e3ba4d112f9e99534bf566bf32b5c561a3f51a7`;
-local envelope file SHA-256
-`c1041c3400b2bec8d4c8e7346b4618230a442caac4c4f51f56e1df32a0b403c5`).
-Its contained real-service state is intentionally gitignored; the immutable
-identity and verified outcome are recorded in [project progress](docs/PROGRESS.md).
-The repository-retained [M18 PASS record](evaluation/m18-browser-acceptance-20261201-v2.json)
-has SHA-256
-`a827181a9a0d6aee941bc8336bc83634b3183220a6df00d0da00ece7b8ef12d4`;
-its [full-page screenshot](evaluation/m18-browser-acceptance-20261201-v2.png)
-has SHA-256
-`976bda6ad61d0e89412bcbdae67518b52f58e150736aee2edb91c5c32fb5d50d`.
+</details>
 
-The latest valid controlled M14 experiment is still not evidence of a verified
-optimization. V6 completed all four approved trials and observed a descriptive
-**+31.91% mean-throughput** change. Its preserved policy-1.0 report is
-`inconclusive`; the corrected policy-1.1 replay validly accepts collected empty
-event sets but classifies the candidate `ineffective` because the throttling
-objective was missed and CPU efficiency regressed. See the
-[M14 V6 report](docs/M14_LOCAL_EXPERIMENT_REPORT_V6.md).
+## Evaluation
 
-Current limitations include a small M13 evaluation dataset, slow CPU-only local
-inference, single-host filesystem-backed operation state, and no valid
-real-cluster M14 effectiveness result. The demo assumes prepared local
-Kubernetes, Prometheus, Qdrant, model-cache, and Ollama dependencies; this
-repository does not ship a one-command production stack, identity provider,
-TLS terminator, or multi-user scheduler. Generated experiment data remains
-local by default; the repository retains only compact, reviewable evaluation
-plans, manifests, reports, and final browser evidence.
+**Did a higher CPU limit help?** A separate four-trial experiment compared
+**140m** with **220m**. Mean throughput rose from 12.57 to 16.58 requests per
+second **(+31.91%)**. Throttling improved by only 6.64% against a 20% target,
+and throughput per CPU core fell 6.87%. The original policy classified
+the result as `inconclusive`. The corrected policy classified it as `ineffective`.
+[Trial plan](docs/M14_LOCAL_EXPERIMENT_PLAN_V6.md) · [Original report](docs/M14_LOCAL_EXPERIMENT_REPORT_V6.md) · [Replay findings](docs/PROGRESS.md)
+
+| Scope | Verification |
+| --- | --- |
+| Current desktop redesign | TypeScript, 33 frontend tests, production build and Chromium replay passed with offline fixtures. [Latest checks and limitations](docs/PROGRESS.md) |
+| Earlier end-to-end baseline | Real-service backend acceptance passed on 2026-11-29. Browser acceptance passed on 2026-12-01. [Run record](evaluation/m18-browser-acceptance-20261201-v2.json) · [Browser capture](evaluation/m18-browser-acceptance-20261201-v2.png) |
+| Model quality | The [quality evaluation](docs/M13_EVALUATION_REPORT.md) covers a small dataset. CPU-only inference can be slow. |
+
+Operation state is stored on a single host. Generated results stay local by
+default. The controlled trials have yet to establish a successful optimization
+on a real cluster.
 
 ## Documentation
 
-- [Product scope](docs/PRODUCT.md)
-- [Architecture and component boundaries](docs/ARCHITECTURE.md)
-- [Versioned contracts](docs/CONTRACTS.md)
-- [Architectural decisions](docs/DECISIONS.md)
-- [Evaluation methodology](docs/EVALUATION.md)
-- [Roadmap and acceptance criteria](docs/ROADMAP.md)
-- [Verified progress and limitations](docs/PROGRESS.md)
-- [M14 V6 experiment plan](docs/M14_LOCAL_EXPERIMENT_PLAN_V6.md)
-- [M14 V6 experiment report](docs/M14_LOCAL_EXPERIMENT_REPORT_V6.md)
-
-Contributor and agent workflow constraints are kept in [AGENTS.md](AGENTS.md)
-rather than duplicated here.
+| Topic | References |
+| --- | --- |
+| Product and scope | [Product](docs/PRODUCT.md) · [Roadmap](docs/ROADMAP.md) · [Progress](docs/PROGRESS.md) |
+| Implementation | [Architecture](docs/ARCHITECTURE.md) · [Data contracts](docs/CONTRACTS.md) · [Decisions](docs/DECISIONS.md) |
+| Evaluation and contribution | [Evaluation methodology](docs/EVALUATION.md) · [Development workflow](AGENTS.md) |

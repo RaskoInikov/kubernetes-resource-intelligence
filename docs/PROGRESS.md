@@ -4,6 +4,17 @@
 M18 — Final production-oriented React UI (complete and accepted)
 
 ## Completed
+- Implemented the approved post-M18 desktop workspace in both glass themes.
+  The existing mutation guards and pipeline remain in place. The redesigned
+  workspace shows the bounded Job countdown, scoped Prometheus preview,
+  immutable results, direct chart and Qdrant citation links, and read-only
+  saved-result history. Apply Recommendations fills the Custom trial draft.
+  Apply Configuration preserves the separately confirmed Kubernetes update.
+  TypeScript, 33 frontend tests, the production build, and desktop Chromium
+  replay passed. The browser check used recorded responses and performed
+  no live experiment. The direct Python suite reported 852 passes and four
+  failures in frozen compatibility and local configuration checks. Ruff's
+  format check and mypy also reported issues in unchanged Python files.
 - The M18 dashboard now renders the fresh immutable observation as compact
   per-Pod CPU, throttling, memory, request-rate, and mean-latency traces. CPU
   and memory charts distinguish the requested configuration from the resources

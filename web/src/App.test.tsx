@@ -1,13 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type PipelineApi } from "./api";
-import { App, EvidenceSources, LLMAnswer, mergeRecommendations } from "./App";
-import type { AnalysisReport, BackendOperation, ExperimentRecord, InferenceRunArtifact, LoadConfiguration, ObservationSnapshot, OperationalEvidencePackage, ResourceRecommendation, WorkloadConfiguration, WorkloadSnapshot } from "./types";
+import { App, LLMAnswer, mergeRecommendations } from "./App";
+import type { AnalysisReport, ArtifactEntry, LineageGraph, BackendOperation, ExperimentRecord, InferenceRunArtifact, LoadConfiguration, ObservationSnapshot, ResourceRecommendation, WorkloadConfiguration, WorkloadSnapshot } from "./types";
 import { buildChartModels, MetricsCharts } from "./visualization";
-import retainedAnalysis from "../../results/analyses/experiment-analysis-mxg2xwqi-467e1169.json";
-import retainedEvidence from "../../results/operational-evidence/experiment-analysis-mxg2xwqi-467e1169.json";
-import retainedInference from "../../results/inference/verify-grounded-prose-20261209.json";
-import retainedObservation from "../../results/observations/experiment-observation-mxg2xvpe-16202005.json";
+import { reopenResult } from "./history";
 
 const digest = (character: string) => character.repeat(64);
 const resources = { schema_version: "1.0" as const, cpu_request: "50m", cpu_limit: "100m", memory_request: "64Mi", memory_limit: "128Mi", replicas: 2 };
@@ -64,36 +61,54 @@ function clientFixture(options: { ready?: boolean; hits?: boolean; accepted?: bo
     stopLoad: vi.fn().mockResolvedValue({ ...succeededExperiment, lifecycle_state: "stopped" }),
     createObservation: vi.fn().mockImplementation((_range, id) => { observationId = id; const snapshot = currentWorkload(); return Promise.resolve({ ...observation, observation_id: id, workload_snapshot: options.restartIncrease ? { ...snapshot, pods: snapshot.pods.map((pod, index) => index === 0 ? { ...pod, restart_count: 1 } : pod) } : snapshot, raw_metrics_snapshot: { ...observation.raw_metrics_snapshot, identity: workload.identity } }); }),
     getObservationSummary: vi.fn().mockImplementation(() => Promise.resolve({ observation_id: observationId, created_at: "2026-12-09T10:01:02Z", identity: workload.identity, interval_start: "2026-12-09T10:00:01Z", interval_end: "2026-12-09T10:01:02Z", quality_status: "complete", issue_count: 0, normalized_series_count: 12, sample_count: 96 })),
-    analyze: vi.fn().mockImplementation((sourceObservationId, id) => { analysisId = id; return Promise.resolve({ analysis_id: id, observation_id: sourceObservationId, created_at: "2026-12-09T10:01:03Z", sufficiency: "partial", statistics: [{ statistic_id: "cpu-ratio", name: "cpu_throttle_period_ratio", value: 0.42, unit: "ratio", aggregation_scope: "pod-a/application" }], conditions: [{ condition_id: "cpu-pressure", condition_type: "cpu_throttling", severity: "warning", message: "Measured throttling exceeded policy threshold.", observed_value: 0.42, threshold: 0.2 }], recommendations: [{ recommendation_id: "cpu-limit", resource: "cpu_limit", current_value: "100m", recommended_value: "150m", rationale: "bounded headroom", requires_approval: true }], risks_and_uncertainties: ["missing_metric_family: kri_http_requests_total: query returned no series", "missing_metric_family: kri_http_requests_total: query returned no series"] }); }),
+    analyze: vi.fn().mockImplementation((sourceObservationId, id) => { analysisId = id; return Promise.resolve({ analysis_id: id, observation_id: sourceObservationId, created_at: "2026-12-09T10:01:03Z", sufficiency: "partial", statistics: [{ statistic_id: "cpu-ratio", name: "cpu_throttle_period_ratio", value: 0.42, unit: "ratio", aggregation_scope: "pod-a/application" }], conditions: [{ condition_id: "cpu-pressure", condition_type: "cpu_throttling", severity: "warning", message: "Measured throttling exceeded policy threshold.", observed_value: 0.42, threshold: 0.2, evidence_ids: ["evidence-cfs"] }], evidence: [{ evidence_id: "evidence-cfs", source: "normalized_series", signal_name: "cpu_cfs_throttled_periods_total", resource_field: null, labels: { pod: "pod-a" }, interval_start: metricTimes[0], interval_end: metricTimes[2], sample_count: 3, description: "Recorded cFS throttled periods" }], recommendations: [{ recommendation_id: "cpu-limit", resource: "cpu_limit", current_value: "100m", recommended_value: "150m", rationale: "bounded headroom", requires_approval: true }], risks_and_uncertainties: ["missing_metric_family: kri_http_requests_total: query returned no series", "missing_metric_family: kri_http_requests_total: query returned no series"] }); }),
     retrieveEvidence: vi.fn().mockImplementation(() => Promise.resolve(hits ? { ...evidence, analysis_id: analysisId, observation_id: observationId } : { ...evidence, analysis_id: analysisId, observation_id: observationId, bundles: [] })),
     createLLMInput: vi.fn().mockImplementation((_analysis, _evidence, id) => { packageId = id; return Promise.resolve({ package_id: id, analysis_id: analysisId, observation_id: observationId, created_at: "2026-12-09T10:01:04Z", sufficiency: "partial", retrieval_status: "retrieved", analysis_digest_sha256: digest("d"), operational_evidence_digest_sha256: digest("e"), statistics: [], conditions: [], recommendations: [], risks_and_uncertainties: [], retrieval_queries: [], retrieval_hits: [], evidence_excerpts: [{}] }); }),
     getLLMInputSummary: vi.fn().mockImplementation(() => Promise.resolve({ package_id: packageId, created_at: "2026-12-09T10:01:04Z", analysis_id: analysisId, observation_id: observationId, sufficiency: "partial", retrieval_status: "retrieved", statistic_count: 1, condition_count: 1, recommendation_count: 1, uncertainty_count: 1, query_count: 1, hit_reference_count: 1, excerpt_count: 1, package_sha256: digest("f") })),
     submitOperation: vi.fn().mockImplementation((_type, operationId, input) => { runId = input.run_id as string; return Promise.resolve({ ...operation, operation_id: operationId, idempotency_key: operationId, result: { ...operation.result!, artifact_id: runId } }); }),
     getOperation: vi.fn(),
-    getInferenceRun: vi.fn().mockImplementation(() => Promise.resolve({ run_id: runId, status: accepted ? "accepted" : "rejected", requested_at: "2026-12-09T10:01:05Z", started_at: "2026-12-09T10:01:05Z", ended_at: "2026-12-09T10:02:00Z", package_id: packageId, package_sha256: digest("f"), rag_mode: "on", ollama_url: "http://127.0.0.1:11434", model_name: "qwen3:4b", model_digest: digest("1"), prompt_sha256: digest("2"), raw_response_sha256: digest("3"), prompt_eval_count: 100, eval_count: 80, total_duration_ns: 1, candidate: { run_id: runId, package_id: packageId, package_sha256: digest("f"), rag_mode: "on", summary: "Measured CPU behavior.", workload_explanation: "Measured CPU throttling exceeded the deterministic policy threshold while request telemetry remained unavailable.", workload_citations: [{ source: "knowledge_chunk", source_id: "cpu-chunk-1" }], problems: [{ condition_id: "cpu-pressure", explanation: "CFS quota enforcement is a possible explanation for the measured throttling.", numerical_claims: [], citations: [] }], recommendations: [{ recommendation_id: "cpu-limit", explanation: "Bounded CPU headroom may reduce quota enforcement.", resource: "cpu_limit", current_value: "100m", recommended_value: "150m", citations: [] }], uncertainties: [{ uncertainty_id: "uncertainty-1", source_text: "missing_metric_family: kri_http_requests_total: query returned no series", explanation: "Request telemetry is unavailable for correlation." }], approval_required: true }, validation: { validator_version: "1.0", run_id: runId, package_id: packageId, package_sha256: digest("f"), candidate_sha256: digest("4"), validated_at: "2026-12-09T10:02:00Z", passed: accepted, issues: accepted ? [] : [{ code: "bad_citation", location: "workload_explanation", message: "Unsupported citation" }] }, accepted_output: accepted ? { candidate_sha256: digest("4"), validation_sha256: digest("5") } : null, failure: null } as InferenceRunArtifact)),
+    getInferenceRun: vi.fn().mockImplementation(() => Promise.resolve({ run_id: runId, status: accepted ? "accepted" : "rejected", requested_at: "2026-12-09T10:01:05Z", started_at: "2026-12-09T10:01:05Z", ended_at: "2026-12-09T10:02:00Z", package_id: packageId, package_sha256: digest("f"), rag_mode: "on", ollama_url: "http://127.0.0.1:11434", model_name: "qwen3:4b", model_digest: digest("1"), prompt_sha256: digest("2"), raw_response_sha256: digest("3"), prompt_eval_count: 100, eval_count: 80, total_duration_ns: 1, candidate: { run_id: runId, package_id: packageId, package_sha256: digest("f"), rag_mode: "on", summary: "Measured CPU behavior.", workload_explanation: "Measured CPU throttling exceeded the deterministic policy threshold while request telemetry remained unavailable.", workload_citations: [{ source: "knowledge_chunk", source_id: "cpu-chunk-1" }], problems: [{ condition_id: "cpu-pressure", explanation: "CFS quota enforcement is a possible explanation for the measured throttling.", numerical_claims: [], citations: [{ source: "knowledge_chunk", source_id: "cpu-chunk-1" }] }], recommendations: [{ recommendation_id: "cpu-limit", explanation: "Bounded CPU headroom may reduce quota enforcement.", resource: "cpu_limit", current_value: "100m", recommended_value: "150m", citations: [] }], uncertainties: [{ uncertainty_id: "uncertainty-1", source_text: "missing_metric_family: kri_http_requests_total: query returned no series", explanation: "Request telemetry is unavailable for correlation." }], approval_required: true }, validation: { validator_version: "1.0", run_id: runId, package_id: packageId, package_sha256: digest("f"), candidate_sha256: digest("4"), validated_at: "2026-12-09T10:02:00Z", passed: accepted, issues: accepted ? [] : [{ code: "bad_citation", location: "workload_explanation", message: "Unsupported citation" }] }, accepted_output: accepted ? { candidate_sha256: digest("4"), validation_sha256: digest("5") } : null, failure: null } as InferenceRunArtifact)),
   } as unknown as PipelineApi;
 }
 
 function approveAndRun() {
-  fireEvent.click(screen.getByRole("button", { name: "Start Experiment & Analysis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Execute Experiment" }));
 }
 
 describe("Kubernetes LLM Experiment Playground", () => {
-  it("renders scenario and root-cause text from the accepted retained inference", () => {
-    render(<><LLMAnswer analysis={retainedAnalysis as AnalysisReport} artifact={retainedInference.artifact as InferenceRunArtifact} /><EvidenceSources evidence={retainedEvidence as OperationalEvidencePackage} observation={retainedObservation as ObservationSnapshot} analysis={retainedAnalysis as AnalysisReport} requested={resources} /></>);
+  it("opens the cited chart and exact Qdrant excerpt from the validated root cause", async () => {
+    render(<App client={clientFixture()} pollIntervalMs={0} scrapeWaitMs={0} />);
+    approveAndRun();
+    const explanation = await screen.findByText("CFS quota enforcement is a possible explanation for the measured throttling.");
+    const rootCause = explanation.closest("section")!;
+    const chart = rootCause.querySelector('a[href="#chart-throttle"]');
+    expect(chart).toBeInTheDocument();
+    fireEvent.click(chart!);
+    expect(document.getElementById("chart-throttle")).toHaveFocus();
+    const citation = rootCause.querySelector('a[href="#chunk-cpu-chunk-1"]');
+    expect(citation).toBeInTheDocument();
+    fireEvent.click(citation!);
+    const chunk = document.getElementById("chunk-cpu-chunk-1");
+    expect(chunk).toHaveFocus();
+    expect(chunk?.querySelector("details")).toHaveAttribute("open");
+    expect(screen.getByText("CPU Guide")).toBeInTheDocument();
+    expect(screen.getByText(/score 0\.6180432516666666/)).toBeInTheDocument();
+  });
 
-    expect(screen.getByText("cpu throttling high", { selector: ".scenario-tag" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Root Cause" })).toBeInTheDocument();
-    expect(screen.getByText("CPU throttling high condition indicates CFS throttling is high")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Recommendation" })).toBeInTheDocument();
-    expect(screen.getByText("Increase the CPU limit to provide bounded headroom for throttling mitigation")).toBeInTheDocument();
-    expect(screen.getAllByText(/100m → 130m/)).toHaveLength(2);
-    expect(screen.getAllByText("Runbook: Diagnose CPU Throttling")).toHaveLength(4);
-    expect(screen.getByText("Runbook: Diagnose Memory Requests and Limits")).toBeInTheDocument();
-    expect(screen.getByText(/recommendation increase-cpu-limit · score 0\.5017233192105263/)).toBeInTheDocument();
-    expect(screen.getByText("runbook-cpu-throttling-chunk-002")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Observed Evidence" })).toBeInTheDocument();
-    expect(screen.getAllByText("kri-workload-58f6f98f8f-l84xc", { selector: ".statistic-row small" }).length).toBeGreaterThan(0);
+  it("loads the recommendations into editable Custom settings without approval or a workload update", async () => {
+    const client = clientFixture();
+    const confirm = vi.spyOn(window, "confirm");
+    render(<App client={client} pollIntervalMs={0} scrapeWaitMs={0} />);
+    approveAndRun();
+    const apply = screen.getByRole("button", { name: "Apply Recommendations" });
+    await waitFor(() => expect(apply).toBeEnabled());
+    fireEvent.click(apply);
+    expect(screen.getByLabelText("CPU Limit")).toHaveValue(150);
+    expect(screen.getByRole("radio", { name: "Custom resources" })).toBeChecked();
+    expect(client.deployWorkload).toHaveBeenCalledTimes(1);
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("CPU Limit"), { target: { value: "175" } });
+    expect(screen.getByLabelText("CPU Limit")).toHaveValue(175);
   });
 
   it("shows only validated model explanations matched to deterministic conditions", () => {
@@ -174,7 +189,7 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(screen.getByText("timed out")).toBeInTheDocument();
     expect(screen.getByText("cpu limit saturation", { selector: ".scenario-tag" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Recommendation" })).toBeInTheDocument();
-    expect(screen.getByText(/100m → 170m/)).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "170m" })).toBeInTheDocument();
     expect(screen.getByText("Increase is based on measured CPU limit saturation with bounded headroom.")).toBeInTheDocument();
     expect(screen.getByText("Validated model explanation unavailable.")).toBeInTheDocument();
   });
@@ -185,24 +200,24 @@ describe("Kubernetes LLM Experiment Playground", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Low load" }));
     expect(screen.getAllByText("500m").length).toBeGreaterThan(0);
     expect(screen.getAllByText("2 req/s").length).toBeGreaterThan(0);
-    const execute = screen.getByRole("button", { name: "Start Experiment & Analysis" });
+    const execute = screen.getByRole("button", { name: "Execute Experiment" });
     expect(execute).toBeEnabled();
     expect(screen.queryByRole("heading", { name: "Review & Confirm" })).not.toBeInTheDocument();
     const loadHeading = screen.getByRole("heading", { name: "Load Experiment" });
     expect(loadHeading.compareDocumentPosition(execute) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("renders the aligned dashboard with compact independent four-option selectors", () => {
+  it("renders configuration, answer and graphs with a dedicated pipeline rail", () => {
     const { container } = render(<App client={clientFixture()} pollIntervalMs={0} scrapeWaitMs={0} />);
 
     expect(screen.getByText("Configure Kubernetes resources, run controlled load tests, and analyze results with Qwen3.")).toBeInTheDocument();
     const dashboard = container.querySelector(".dashboard-grid");
-    const experiments = container.querySelector(".experiments-column");
-    const analysis = container.querySelector(".analysis-column");
-    expect(dashboard).toContainElement(experiments as HTMLElement);
-    expect(dashboard).toContainElement(analysis as HTMLElement);
-    expect(experiments?.children).toHaveLength(4);
-    expect(analysis?.children).toHaveLength(4);
+    const workspace = container.querySelector(".workspace");
+    expect(dashboard).toContainElement(workspace as HTMLElement);
+    expect(dashboard).toContainElement(screen.getByRole("complementary", { name: "Pipeline" }));
+    expect([...workspace!.children].map((panel) => panel.getAttribute("aria-labelledby"))).toEqual([
+      "experiments-heading", "answer-heading", "graphs-heading",
+    ]);
     const resourcesPanel = screen.getByRole("heading", { name: "Application Resources" }).closest("section");
     const loadPanel = screen.getByRole("heading", { name: "Load Experiment" }).closest("section");
     expect(resourcesPanel).toHaveClass("selector-panel");
@@ -212,16 +227,15 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(loadPanel?.querySelectorAll(".selector-option")).toHaveLength(4);
     expect(resourcesPanel?.querySelectorAll(".parameter-panel")).toHaveLength(1);
     expect(loadPanel?.querySelectorAll(".parameter-panel")).toHaveLength(1);
-    expect(loadPanel?.querySelector(".run-summary")).toHaveTextContent("450 scheduled");
-    expect(experiments?.querySelector(".column-heading .run-summary")).not.toBeInTheDocument();
+    expect(workspace?.querySelector(".run-summary")).toHaveTextContent("450 scheduled");
     const timeline = container.querySelector(".pipeline-timeline");
     expect(timeline?.querySelectorAll(".timeline-stage")).toHaveLength(10);
     expect([...timeline!.querySelectorAll(".timeline-label")].map((node) => node.textContent)).toEqual([
       "Check dependencies", "Apply approved resources", "Verify rollout", "Run bounded load", "Collect fresh observation",
       "Analyze metrics", "Retrieve Qdrant evidence", "Build validated LLM input", "Generate with Qwen3", "Validate fresh output",
     ]);
-    expect(screen.queryByText("Traffic Mode")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Pipeline Board" })).toBeInTheDocument();
+    expect(screen.getByText("Traffic mode")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Pipeline" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Graphs" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Evidence & Sources" })).toBeInTheDocument();
     expect(screen.queryByText("Run identity and immutable artifact")).not.toBeInTheDocument();
@@ -315,7 +329,7 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(screen.getByText("Request cannot exceed limit.")).toBeInTheDocument();
     expect(screen.getByText("Enter a whole number from 1 to 20.")).toBeInTheDocument();
     expect(screen.getByText("Enter a value above 0 and at most 1000.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start Experiment & Analysis" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Execute Experiment" })).toBeDisabled();
     expect(client.deployWorkload).not.toHaveBeenCalled();
   });
 
@@ -428,7 +442,7 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(screen.getByText("cpu throttling", { selector: ".scenario-tag" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Recommendation" })).toBeInTheDocument();
     expect(screen.getByText("Bounded CPU headroom may reduce quota enforcement.")).toBeInTheDocument();
-    expect(screen.getAllByText(/100m → 150m/)).toHaveLength(2);
+    expect(screen.getByRole("cell", { name: "150m" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Analysis Results" })).not.toBeInTheDocument();
     expect(screen.getByText(/score 0\.6180432516666666/)).toBeInTheDocument();
     expect(screen.getByText("cpu-chunk-1")).toBeInTheDocument();
@@ -472,6 +486,76 @@ describe("Kubernetes LLM Experiment Playground", () => {
     expect(screen.getByText("REJECTED", { selector: ".validation" })).toBeInTheDocument();
     expect(screen.queryByText("CFS quota enforcement is a possible explanation for the measured throttling.")).not.toBeInTheDocument();
     expect(screen.getByText("cpu throttling", { selector: ".scenario-tag" })).toBeInTheDocument();
-    expect(screen.getAllByText(/100m → 150m/)).toHaveLength(2);
+    expect(screen.getByRole("cell", { name: "150m" })).toBeInTheDocument();
+  });
+});
+
+describe("saved results", () => {
+  function historyFixture() {
+    const entry = (type: string, id: string): ArtifactEntry => ({
+      artifact_key: `results:${id}.json`, root_id: "results", relative_path: `${id}.json`,
+      artifact_type: type, artifact_id: id, schema_version: "1.0", created_at: metricTimes[0],
+      status: "accepted", validation_status: "valid", content_sha256: digest("a"),
+      payload_sha256: digest("b"), source_sha256: digest("c"), validation_error: null,
+    });
+    const inference = entry("inference", "saved-run");
+    const input = entry("llm_input", "saved-input");
+    const report = entry("analysis", "analysis");
+    const retrieval = entry("operational_evidence", "evidence:analysis");
+    const snapshot = entry("observation", "observation");
+    const edge = (child: ArtifactEntry, parent: ArtifactEntry, relationship: string, semantic = false): LineageGraph["edges"][number] => ({
+      child_key: child.artifact_key, parent_key: parent.artifact_key, relationship, validation_status: "valid",
+      digest_kind: semantic ? "source" : "payload", expected_sha256: digest(semantic ? "c" : "b"),
+    });
+    const graph: LineageGraph = {
+      catalog_id: "test-catalog", source_scan_sha256: digest("d"), valid: true, issues: [],
+      node_keys: [inference, input, report, retrieval, snapshot].map((item) => item.artifact_key),
+      edges: [
+        edge(inference, input, "inferred_from"), edge(input, report, "built_from_analysis"),
+        edge(input, retrieval, "built_from_evidence"), edge(input, snapshot, "built_from_observation", true),
+        edge(report, snapshot, "analyzes", true), edge(retrieval, report, "retrieves_for", true),
+      ],
+    };
+    const documents = new Map<string, { entry: ArtifactEntry; content: unknown }>([
+      [inference.artifact_key, { entry: inference, content: { artifact: { run_id: "saved-run", status: "accepted",
+        package_id: "saved-input", package_sha256: digest("b"), candidate: { summary: "Saved incident summary.", problems: [], recommendations: [] },
+        validation: { passed: true } } } }],
+      [input.artifact_key, { entry: input, content: { package_sha256: digest("b"),
+        package: { package_id: "saved-input", analysis_id: "analysis", observation_id: "observation" } } }],
+      [report.artifact_key, { entry: report, content: { analysis_id: "analysis", observation_id: "observation",
+        statistics: [], conditions: [], recommendations: [] } }],
+      [retrieval.artifact_key, { entry: retrieval, content: evidence }],
+      [snapshot.artifact_key, { entry: snapshot, content: observation }],
+    ]);
+    const client = clientFixture();
+    client.listArtifacts = vi.fn().mockResolvedValue({ entries: [inference], next_cursor: null });
+    client.getLineage = vi.fn().mockResolvedValue(graph);
+    client.inspectArtifact = vi.fn().mockImplementation(async (key) => documents.get(key));
+    return { client, inference, graph };
+  }
+
+  it("opens History without submitting mutations and retains the current draft on return", async () => {
+    const { client } = historyFixture();
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+      configurable: true, value(this: HTMLDialogElement) { this.open = true; },
+    });
+    render(<App client={client} />);
+    fireEvent.click(screen.getByRole("radio", { name: "High resources" }));
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open result" }));
+    expect(await screen.findByText("Saved incident summary.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "CPU usage time series" })).toBeInTheDocument();
+    expect(client.deployWorkload).not.toHaveBeenCalled();
+    expect(client.startLoad).not.toHaveBeenCalled();
+    expect(client.submitOperation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Return to workspace" }));
+    expect(screen.getByRole("radio", { name: "High resources" })).toBeChecked();
+  });
+
+  it("refuses to reopen results with a mismatched source digest", async () => {
+    const { client, inference, graph } = historyFixture();
+    graph.edges.find((edge) => edge.relationship === "built_from_evidence")!.expected_sha256 = digest("e");
+    await expect(reopenResult(client, inference)).rejects.toThrow("A source artifact is unavailable or invalid.");
+    expect(client.startLoad).not.toHaveBeenCalled();
   });
 });
